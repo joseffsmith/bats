@@ -46,6 +46,7 @@ import { createAudio } from './renderer/audio';
 import { createChrome } from './renderer/chrome';
 import { stalemateReached } from './renderer/adjudication';
 import { createHandoff } from './renderer/handoff';
+import { createTurnBanner } from './renderer/turn-banner';
 import { runEditor } from './renderer/editor';
 import { installDebugHook } from './renderer/debug-hook';
 import campaignJson from './data/campaign.json';
@@ -462,6 +463,15 @@ async function main(): Promise<void> {
       adjudicateStalemate,
     });
     applyInsets();
+    // Turn handover banner under the HUD strip. The strip only shows the
+    // incoming player's coffer, so income rides in the banner's sub-line.
+    createTurnBanner({
+      parent: appRoot,
+      emitter,
+      topOffset: () => renderer.getViewport().insetTop,
+      enabled: ambient,
+      matchConcluded: stalemateConcluded,
+    });
     log('render', 'mobile shell mounted', { muted: audio.isMuted() });
   } else {
     // Mount DOM chrome (player HUDs, turn indicator, toolshelf, end-turn cluster,
@@ -499,6 +509,18 @@ async function main(): Promise<void> {
       matchConcluded: stalemateConcluded,
     });
     handoffActive = (): boolean => handoff.isActive();
+
+    // Turn handover banner below the header + "+$X" income toast off the
+    // earning player's Coffer stat (both panels are always on screen here).
+    createTurnBanner({
+      parent: appRoot,
+      emitter,
+      topOffset: () => renderer.getViewport().insetTop,
+      cofferAnchor: (pid) =>
+        appRoot.querySelector<HTMLElement>(`.player-panel.p${pid + 1} .stat-coffer`),
+      enabled: ambient,
+      matchConcluded: stalemateConcluded,
+    });
 
     // DOM action/build menus (Phase 2.3). Mounted after chrome so they layer above
     // it; they read `input.getOverlay()` and re-render on emitter transitions.

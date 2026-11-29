@@ -193,6 +193,30 @@ describe('DOM menus', () => {
     expect(builds).toEqual(['tank']);
   });
 
+  it('build rows show move/range chips, the coffer, and why a row is unaffordable', () => {
+    const { input, setOverlay } = makeInputStub();
+    setOverlay({ buildMenu: { tile: { x: 1, y: 0 }, entries: build14(true) } });
+    const funds = emitter.getState().players[0].funds;
+    createMenus({ parent: root, emitter, input, renderer: makeRendererStub(), sprites: makeSpritesStub() });
+
+    const fmt = (n: number): string => `$${n.toLocaleString('en-US')}`;
+    expect(root.querySelector('.menu-build-funds')!.textContent).toBe(`Coffer ${fmt(funds)}`);
+    const chips = (t: string): string[] =>
+      Array.from(root.querySelectorAll(`[data-build-entry="${t}"] .build-stat`)).map(
+        (c) => c.textContent ?? '',
+      );
+    expect(chips('infantry')).toEqual(['Move 3', 'Range 1']);
+    expect(chips('artillery')).toEqual(['Move 5', 'Range 2–3']);
+    expect(chips('transport')).toEqual(['Move 6', 'No attack']);
+
+    // Affordable rows carry no reason; the unaffordable carrier says what's missing.
+    expect(root.querySelector('[data-build-entry="tank"] .build-reason')).toBeNull();
+    const carrierCost = 1000 + 13 * 500;
+    expect(root.querySelector('[data-build-entry="carrier"] .build-reason')!.textContent).toBe(
+      `Need ${fmt(carrierCost)} · have ${fmt(funds)}`,
+    );
+  });
+
   it('coarse pointer flips the build menu to a bottom sheet, still 14 entries', () => {
     // Stub matchMedia → coarse.
     window.matchMedia = ((): MediaQueryList =>

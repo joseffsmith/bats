@@ -74,7 +74,7 @@ import type {
   UnitType,
 } from '../engine/core/types';
 import { coordEq, inBounds, isCapturable, tileAt, unitAt } from '../engine/core/types';
-import { TERRAIN, UNITS } from '../engine/data';
+import { DAMAGE, TERRAIN, UNITS } from '../engine/data';
 import {
   attackableTargets,
   reachableTiles,
@@ -374,9 +374,9 @@ export function createInputController(
         // indirect unit cannot do.
         if (!sel.unit.hasActed) {
           ov.attackRange = attackFringe(state, sel.unit, sel.reachable);
-          if (UNITS[sel.unit.type].indirect) {
-            ov.attackRangeBorder = computeAttackArea(state, sel.unit, sel.reachable);
-          }
+          const area = computeAttackArea(state, sel.unit, sel.reachable);
+          if (UNITS[sel.unit.type].indirect) ov.attackRangeBorder = area;
+          ov.targets = targetsIn(state, sel.unit, area);
         }
         break;
       }
@@ -385,6 +385,14 @@ export function createInputController(
         ov.selected = sel.unit.pos;
         ov.moveRange = sel.reachable.map((r) => r.coord);
         ov.movePath = sel.path;
+        // The staged move, drawn on the board rather than only in hint copy: a
+        // translucent copy of the unit on the destination plus a "again to
+        // move" chip (the confirm gesture is the same tap/click on that tile).
+        ov.stagedGhost = {
+          unit: sel.unit,
+          at: sel.destination,
+          chip: grammar === 'mobile' ? 'Tap again to move' : 'Click again to move',
+        };
         if (grammar === 'mobile') {
           // Confirming a staged move is MOVE + WAIT — the unit's whole turn —
           // so this-turn arcs would answer a question the player is no longer
@@ -413,9 +421,9 @@ export function createInputController(
           // committed yet, so the player is still choosing which tile to fire
           // from.
           ov.attackRange = attackFringe(state, sel.unit, sel.reachable);
-          if (UNITS[sel.unit.type].indirect) {
-            ov.attackRangeBorder = computeAttackArea(state, sel.unit, sel.reachable);
-          }
+          const area = computeAttackArea(state, sel.unit, sel.reachable);
+          if (UNITS[sel.unit.type].indirect) ov.attackRangeBorder = area;
+          ov.targets = targetsIn(state, sel.unit, area);
         }
         break;
       }
@@ -426,6 +434,7 @@ export function createInputController(
       case 'attack-targeting': {
         ov.selected = inputState.unit.pos;
         ov.attackRange = inputState.targets.map((t) => t.pos);
+        ov.targets = ov.attackRange;
         // A pinned target keeps its forecast up while the cursor wanders; with
         // nothing pinned the forecast follows the hover.
         const shown = inputState.pinned ?? inputState.hover;
@@ -478,6 +487,10 @@ export function createInputController(
         ov.moveRange = sel.reachable.map((r) => r.coord);
         ov.movePath = sel.path;
         ov.attackRange = [sel.target.pos];
+        ov.targets = ov.attackRange;
+        if (!coordEq(sel.firingPos, sel.unit.pos)) {
+          ov.stagedGhost = { unit: sel.unit, at: sel.firingPos };
+        }
         if (state.units[sel.unit.id] && state.units[sel.target.id]) {
           const dmg = previewAttack(state, sel.unit.id, sel.target.id);
           ov.damagePreview = {
@@ -493,6 +506,9 @@ export function createInputController(
         ov.selected = sel.destination;
         ov.moveRange = sel.reachable.map((r) => r.coord);
         ov.movePath = sel.path;
+        if (!coordEq(sel.destination, sel.unit.pos)) {
+          ov.stagedGhost = { unit: sel.unit, at: sel.destination };
+        }
         break;
       }
     }
@@ -1258,6 +1274,35 @@ function attackFringe(
   return computeAttackArea(state, unit, reachable).filter(
     (c) => !reachKeys.has(`${c.x},${c.y}`),
   );
+}
+
+/**
+ * Enemy tiles inside `area` that `unit` could actually damage: an enemy unit
+ * (not cargo, not a fog memory) whose type takes non-zero base damage from
+ * this attacker, with the submerged-sub rule from `attackableTargets`. Feeds
+ * the canvas's corner marks — the canvas re-checks fog visibility per frame,
+ * so a hidden enemy never gets bracketed.
+ */
+function targetsIn(state: GameState, unit: Unit, area: Coord[]): Coord[] {
+  if (area.length === 0) return [];
+  const keys = new Set(area.map((c) => `${c.x},${c.y}`));
+  const out: Coord[] = [];
+  for (const other of Object.values(state.units)) {
+    if (other.owner === unit.owner) continue;
+    if (other.loadedIn !== undefined || other.phantom === true) continue;
+    if (!keys.has(`${other.pos.x},${other.pos.y}`)) continue;
+    if ((DAMAGE[unit.type][other.type] ?? 0) <= 0) continue;
+    if (
+      other.type === 'submarine' &&
+      other.submerged === true &&
+      unit.type !== 'cruiser' &&
+      unit.type !== 'submarine'
+    ) {
+      continue;
+    }
+    out.push(other.pos);
+  }
+  return out;
 }
 
 /**

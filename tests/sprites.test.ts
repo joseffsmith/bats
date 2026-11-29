@@ -22,14 +22,16 @@ const VARIANTS: SpriteVariant[] = ['clean', 'damaged'];
 describe('sprite cache', () => {
   it('builds without any image inputs and covers every combo', () => {
     const cache = createSpriteCache();
-    // 14 types * 2 owners * 2 variants = 56 entries.
-    expect(cache.size()).toBe(14 * 2 * 2);
+    // 14 types * 2 owners * 2 variants * (fresh | done) = 112 entries.
+    expect(cache.size()).toBe(14 * 2 * 2 * 2);
     for (const type of TYPES) {
       for (const owner of OWNERS) {
         for (const variant of VARIANTS) {
-          const img = cache.get(type, owner, variant);
-          expect(img, `${type}-${owner}-${variant}`).toBeDefined();
-          expect(typeof (img as object)).toBe('object');
+          for (const done of [false, true]) {
+            const img = cache.get(type, owner, variant, done);
+            expect(img, `${type}-${owner}-${variant}-${done}`).toBeDefined();
+            expect(typeof (img as object)).toBe('object');
+          }
         }
       }
     }
@@ -42,6 +44,8 @@ describe('sprite cache', () => {
     expect(keys).toContain('tank-1-damaged');
     expect(keys).toContain('carrier-0-clean');
     expect(keys).toContain('submarine-1-damaged');
+    expect(keys).toContain('tank-0-clean-done');
+    expect(keys).toContain('infantry-1-damaged-done');
   });
 
   it('throws on an unknown key', () => {
@@ -71,5 +75,21 @@ describe('sprite cache', () => {
     const damaged = pixels(cache.get('tank', 0, 'damaged'));
     expect(clean && damaged && clean.length === damaged.length).toBeTruthy();
     expect(Buffer.from(clean!).equals(Buffer.from(damaged!))).toBe(false);
+    // The "done" bake is a third, distinct look: not the clean art and not the
+    // damaged art, and greyer (lower mean chroma) than the clean sprite.
+    const done = pixels(cache.get('tank', 0, 'clean', true));
+    expect(Buffer.from(clean!).equals(Buffer.from(done!))).toBe(false);
+    expect(Buffer.from(damaged!).equals(Buffer.from(done!))).toBe(false);
+    const chroma = (px: Uint8ClampedArray): number => {
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i + 3]! < 200) continue;
+        sum += Math.max(px[i]!, px[i + 1]!, px[i + 2]!) - Math.min(px[i]!, px[i + 1]!, px[i + 2]!);
+        n++;
+      }
+      return n ? sum / n : 0;
+    };
+    expect(chroma(done!)).toBeLessThan(chroma(clean!) * 0.5);
   });
 });

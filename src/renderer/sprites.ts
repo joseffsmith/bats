@@ -9,7 +9,10 @@
 // fixed palette, including the semi-transparent ground shadow / wake — and
 // paints a canvas via ImageData. `canvas.ts` `drawImage`s that source scaled to
 // the tile (imageSmoothing off, so it stays crisp). 'damaged' dims the body's
-// team + steel cells and stamps a shared soot decal on the body only.
+// team + steel cells and stamps a shared soot decal on the body only. The
+// orthogonal `done` flag bakes a desaturated, slightly lifted copy (the "this
+// unit has acted" read) — grey rather than darker, so it can never be mistaken
+// for the damaged variant; canvas.ts adds a small check badge on top.
 //
 // No external PNGs anymore — the sprites are generated in-repo, so there's
 // nothing to await. `canvas.ts` keeps the identical `get(type, owner, variant)`
@@ -37,15 +40,21 @@ import { GRID_SIZE, type PixelGrid } from './assets/pixel-art/types';
 export type SpriteVariant = 'clean' | 'damaged';
 
 export type SpriteCache = {
-  get(type: UnitType, owner: PlayerId, variant: SpriteVariant): CanvasImageSource;
+  /** `done` selects the desaturated "already acted" bake (default false). */
+  get(type: UnitType, owner: PlayerId, variant: SpriteVariant, done?: boolean): CanvasImageSource;
   /** PNG data URL of the clean sprite (Phase 3B menu icons). Null in stub mode. */
   toDataURL(type: UnitType, owner: PlayerId): string | null;
   size(): number;
   keys(): string[];
 };
 
-function cacheKey(type: UnitType, owner: PlayerId, variant: SpriteVariant): string {
-  return `${type}-${owner}-${variant}`;
+function cacheKey(
+  type: UnitType,
+  owner: PlayerId,
+  variant: SpriteVariant,
+  done = false,
+): string {
+  return `${type}-${owner}-${variant}${done ? '-done' : ''}`;
 }
 
 const UNIT_TYPES: ReadonlyArray<UnitType> = Object.keys(UNIT_GRIDS) as UnitType[];
@@ -58,6 +67,13 @@ const VARIANTS: ReadonlyArray<SpriteVariant> = ['clean', 'damaged'];
 const DIMMED_ON_DAMAGE: ReadonlySet<string> = new Set([...TEAM_CHARS, 'E', 'F', 'G', 'H', 'I']);
 const DAMAGE_DIM = 0.35; // multiply RGB by (1 - this)
 const SOOT_ALPHA = 0.7; // decal blend strength over an opaque body pixel
+// "Done" (acted) bake: body cells mix this far toward their own luminance, then
+// lift toward a mid grey so the unit reads as switched off, not as hurt. The
+// rim softens to a warm grey so the cream halo stops pulling the eye.
+const DONE_DESAT = 0.82;
+const DONE_LIFT: Rgba = [150, 146, 138, 255];
+const DONE_LIFT_AMT = 0.22;
+const DONE_RIM: Rgba = [150, 144, 128, 255];
 
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
 type AnyCtx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -131,12 +147,23 @@ function resolveColour(ch: string, ramp: readonly Rgba[], damaged: boolean): Rgb
   return damaged && DIMMED_ON_DAMAGE.has(ch) ? darken(rgba, DAMAGE_DIM) : rgba;
 }
 
+/** Desaturate + lift one opaque-ish body pixel for the "done" bake. */
+function toDone([r, g, b, a]: Rgba): Rgba {
+  const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+  const mix = (c: number, i: number): number => {
+    const grey = c + (lum - c) * DONE_DESAT;
+    return Math.round(grey + (DONE_LIFT[i]! - grey) * DONE_LIFT_AMT);
+  };
+  return [mix(r, 0), mix(g, 1), mix(b, 2), a];
+}
+
 /** Bake one sprite onto a fresh GRID_SIZE canvas. Returns null if no 2d context. */
 function bakeSprite(
   grid: PixelGrid,
   ramp: readonly Rgba[],
   mirror: boolean,
   damaged: boolean,
+  done = false,
 ): AnyCanvas | null {
   const made = makeCanvas(GRID_SIZE, GRID_SIZE);
   if (!made) return null;
@@ -159,6 +186,10 @@ function bakeSprite(
           const soot = hexToRgba(FIXED_PALETTE[decalCh] ?? '#000000');
           rgba = blend(rgba, soot, SOOT_ALPHA);
         }
+      }
+      if (rgba && done) {
+        if (onBody) rgba = toDone(rgba);
+        else if (ch === 'r') rgba = DONE_RIM;
       }
       const i = (y * GRID_SIZE + x) * 4;
       if (!rgba) {
@@ -187,17 +218,19 @@ export function createSpriteCache(): SpriteCache {
       const ramp = PLAYER_COLOURS[owner].ramp.map(hexToRgba);
       const mirror = owner === 1;
       for (const variant of VARIANTS) {
-        const baked =
-          canBake ? bakeSprite(grid, ramp, mirror, variant === 'damaged') : null;
-        map.set(cacheKey(type, owner, variant), baked ?? stub ?? makeStubHost());
+        for (const done of [false, true]) {
+          const baked =
+            canBake ? bakeSprite(grid, ramp, mirror, variant === 'damaged', done) : null;
+          map.set(cacheKey(type, owner, variant, done), baked ?? stub ?? makeStubHost());
+        }
       }
     }
   }
 
   return {
-    get(type, owner, variant) {
-      const host = map.get(cacheKey(type, owner, variant));
-      if (!host) throw new Error(`sprite missing: ${type}-${owner}-${variant}`);
+    get(type, owner, variant, done = false) {
+      const host = map.get(cacheKey(type, owner, variant, done));
+      if (!host) throw new Error(`sprite missing: ${cacheKey(type, owner, variant, done)}`);
       return host;
     },
     toDataURL(type, owner) {

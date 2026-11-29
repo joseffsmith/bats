@@ -321,3 +321,47 @@ describe('capturable wash', () => {
     expect(input.getOverlay().capturable).toBeUndefined();
   });
 });
+
+// ─── Target corner marks + staged-move ghost (UX medium fixes) ───────────────
+
+describe('target marks and staged ghost', () => {
+  const duel = (): GameState =>
+    makeState({
+      width: 12,
+      height: 9,
+      defaultTerrain: 'plain',
+      hqs: [
+        { owner: 0, pos: { x: 0, y: 0 } },
+        { owner: 1, pos: { x: 11, y: 8 } },
+      ],
+      units: [
+        { type: 'tank', owner: 0, pos: { x: 5, y: 4 } },
+        // In reach: a tank 3 tiles away (move 6, then hit at range 1).
+        { type: 'infantry', owner: 1, pos: { x: 8, y: 4 } },
+        // Out of reach: far corner.
+        { type: 'infantry', owner: 1, pos: { x: 11, y: 0 } },
+      ],
+    });
+
+  it('unit-selected marks exactly the enemies the unit could hit this turn', () => {
+    const { input, emitter } = mount(duel());
+    input.selectUnit(ownUnit(emitter.getState(), (u) => u.type === 'tank'));
+    const ov = input.getOverlay();
+    expect(keySet(ov.targets)).toEqual(new Set(['8,4']));
+  });
+
+  it('move-previewed shows a ghost on the destination with a click-again chip', () => {
+    const { input, emitter, renderer } = mount(duel());
+    const tank = ownUnit(emitter.getState(), (u) => u.type === 'tank');
+    input.selectUnit(tank);
+    clickTileCentre(input, renderer, { x: 5, y: 6 });
+    expect(input.getState().kind).toBe('move-previewed');
+    const ov = input.getOverlay();
+    expect(ov.stagedGhost?.unit.id).toBe(tank.id);
+    expect(ov.stagedGhost?.at).toEqual({ x: 5, y: 6 });
+    expect(ov.stagedGhost?.chip).toBe('Click again to move');
+    // Committing the move clears the ghost.
+    clickTileCentre(input, renderer, { x: 5, y: 6 });
+    expect(input.getOverlay().stagedGhost).toBeUndefined();
+  });
+});

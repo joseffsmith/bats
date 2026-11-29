@@ -28,7 +28,7 @@ import type { BuildMenuEntry, CanvasRenderer, Overlay } from './canvas';
 import type { Emitter } from './emitter';
 import type { InputController } from './input';
 import type { SpriteCache } from './sprites';
-import { UNIT_LETTER } from './hud';
+import { UNIT_LETTER, formatMoney, shortfallLabel, unitStatChips } from './hud';
 
 export type Menus = {
   destroy(): void;
@@ -134,25 +134,40 @@ function renderBuildMenu(
   const el = document.createElement('div');
   el.className = coarse ? 'menu menu-build menu-sheet' : 'menu menu-build menu-popover';
 
-  if (coarse) {
-    const title = document.createElement('div');
-    title.className = 'menu-sheet-title';
-    title.textContent = 'Build';
-    el.appendChild(title);
-  }
-
+  const state = deps.emitter.getState();
   // The current player's colours drive the icon, resolved at render time.
-  const owner: PlayerId = deps.emitter.getState().currentPlayer;
+  const owner: PlayerId = state.currentPlayer;
+  const funds = state.players[owner].funds;
+
+  // Header on both layouts: what you're building, and what you can spend —
+  // the number every greyed row is measured against.
+  const head = document.createElement('div');
+  head.className = 'menu-build-head';
+  const title = document.createElement('span');
+  title.className = 'menu-sheet-title';
+  title.textContent = 'Build';
+  const coffer = document.createElement('span');
+  coffer.className = 'menu-build-funds';
+  coffer.textContent = `Coffer ${formatMoney(funds)}`;
+  head.append(title, coffer);
+  el.appendChild(head);
 
   const list = document.createElement('div');
   list.className = 'menu-build-list';
   for (const entry of menu.entries) {
-    list.appendChild(makeBuildEntry(entry, deps.input, deps.sprites, owner));
+    list.appendChild(makeBuildEntry(entry, deps.input, deps.sprites, owner, funds));
   }
   el.appendChild(list);
 
   root.appendChild(el);
-  if (!coarse) positionPopover(el, menu.tile, deps.renderer, [menu.tile]);
+  // Open beside the factory, never over the player's own units (always visible
+  // to them, so steering around them can't leak anything hidden by fog).
+  if (!coarse) {
+    const own = Object.values(state.units)
+      .filter((u) => u.owner === owner && u.loadedIn === undefined)
+      .map((u) => u.pos);
+    positionPopover(el, menu.tile, deps.renderer, [menu.tile, ...own]);
+  }
 }
 
 function makeBuildEntry(
@@ -160,6 +175,7 @@ function makeBuildEntry(
   input: InputController,
   sprites: SpriteCache,
   owner: PlayerId,
+  funds: number,
 ): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -167,9 +183,10 @@ function makeBuildEntry(
   btn.dataset.buildEntry = entry.unitType;
   btn.disabled = !entry.affordable;
 
-  // Baked unit icon in the current player's colours, nearest-neighbour scaled.
-  // Falls back to the player-neutral letter chip when the sprite cache is in
-  // stub mode (no canvas backend → toDataURL returns null).
+  // Baked unit icon in the current player's colours, drawn 1:1 at 40px, kept
+  // at FULL colour even when the row is unaffordable — the reason line carries
+  // the "why not", the icon still says "what". Falls back to the
+  // player-neutral letter chip when the sprite cache is in stub mode.
   const url = sprites.toDataURL(entry.unitType as UnitType, owner);
   let chip: HTMLElement;
   if (url !== null) {
@@ -177,8 +194,8 @@ function makeBuildEntry(
     img.className = 'build-chip build-chip-sprite';
     img.src = url;
     img.alt = entry.label;
-    img.width = 26;
-    img.height = 26;
+    img.width = 40;
+    img.height = 40;
     chip = img;
   } else {
     chip = document.createElement('span');
@@ -192,11 +209,25 @@ function makeBuildEntry(
 
   const cost = document.createElement('span');
   cost.className = 'build-cost';
-  cost.textContent = `$${entry.cost.toLocaleString('en-US')}`;
+  cost.textContent = formatMoney(entry.cost);
 
-  btn.appendChild(chip);
-  btn.appendChild(label);
-  btn.appendChild(cost);
+  const stats = document.createElement('span');
+  stats.className = 'build-stats';
+  for (const text of unitStatChips(entry.unitType as UnitType)) {
+    const chipEl = document.createElement('span');
+    chipEl.className = 'build-stat';
+    chipEl.textContent = text;
+    stats.appendChild(chipEl);
+  }
+
+  btn.append(chip, label, cost, stats);
+  if (!entry.affordable) {
+    const reason = document.createElement('span');
+    reason.className = 'build-reason';
+    reason.textContent = shortfallLabel(entry.cost, funds);
+    btn.appendChild(reason);
+    btn.title = reason.textContent;
+  }
   btn.addEventListener('click', () => input.chooseBuild(entry.unitType));
   return btn;
 }
@@ -220,10 +251,13 @@ function positionPopover(
   const vp = renderer.getViewport();
   const ts = vp.tileSize;
   const p = renderer.tileToPixel(tile);
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
   const bandTop = vp.insetTop + 4;
   const bandBottom = vp.height - vp.insetBottom - 4;
+  // Never taller than the band between the chrome bars: a tall roster scrolls
+  // inside its list instead of spilling over the footer (measure AFTER this).
+  el.style.maxHeight = `${Math.max(120, bandBottom - bandTop)}px`;
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
 
   const clamp = (left: number, top: number): { left: number; top: number } => ({
     left: Math.max(8, Math.min(left, vp.width - 8 - w)),
@@ -291,7 +325,7 @@ function ensureStyle(): void {
   padding: 4px;
   gap: 2px;
 }
-.menu-build.menu-popover { min-width: 210px; }
+.menu-build.menu-popover { min-width: 248px; }
 .menu-build.menu-popover .menu-build-list {
   display: flex;
   flex-direction: column;
@@ -299,6 +333,8 @@ function ensureStyle(): void {
   /* Tall rosters (14 coastal entries) scroll inside the popover rather than
      overflowing the board band — every entry stays reachable. */
   max-height: min(60vh, 460px);
+  /* Lets the list shrink inside a popover capped to the board band. */
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -329,49 +365,109 @@ function ensureStyle(): void {
   cursor: default;
 }
 
-/* ── Build entries: letter chip + label + cost ── */
+/* ── Build header: title + coffer ── */
+.menu-build-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+}
+.menu-build-head .menu-sheet-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.menu-build-funds {
+  font-family: 'Fraunces', serif;
+  font-feature-settings: 'lnum' 'tnum';
+  font-size: 13px;
+  color: var(--gold);
+}
+
+/* ── Build entries: icon | name + stat chips | cost (+ reason line) ── */
 .build-entry {
+  /* In a scrolling flex column — scroll rather than squash rows. */
+  flex: none;
   display: grid;
   grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "icon label cost"
+    "icon stats stats"
+    "icon reason reason";
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
+  row-gap: 3px;
   text-transform: none;
   letter-spacing: 0.02em;
+  padding: 6px 10px 6px 6px;
 }
 .build-chip {
-  width: 26px;
-  height: 26px;
+  grid-area: icon;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   background: var(--rule);
   color: var(--ink);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 15px;
   border-radius: 2px;
 }
-/* Sprite icon variant: no chip background, crisp nearest-neighbour upscale of
-   the 16px baked sprite so it stays pixel-sharp at 26px. */
+/* Sprite icon variant: no chip background, 1:1 nearest-neighbour draw of the
+   40px baked sprite so pixels stay square. */
 .build-chip-sprite {
   background: transparent;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   object-fit: contain;
 }
-.build-entry:disabled .build-chip { background: #2a2a2a; color: var(--ink-faint); }
-.build-entry:disabled .build-chip-sprite { background: transparent; opacity: 0.55; }
 .build-label {
-  font-size: 12.5px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  grid-area: label;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 .build-cost {
+  grid-area: cost;
   font-family: 'Fraunces', serif;
   font-feature-settings: 'lnum' 'tnum';
   color: var(--gold);
   font-size: 13px;
   font-weight: 500;
 }
-.build-entry:disabled .build-cost { color: var(--gold-dim); }
+.build-stats {
+  grid-area: stats;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.build-stat {
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+  color: var(--ink-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.build-reason {
+  grid-area: reason;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: #ffab94;
+}
+/* Unaffordable: still readable. The icon stays full colour, the name dims one
+   step, the price turns warm red and the reason line says what's missing —
+   no blanket opacity making every row vanish together. */
+.menu-entry.build-entry:disabled {
+  opacity: 1;
+  color: var(--ink-dim);
+  background: var(--panel);
+  border-style: dashed;
+}
+.build-entry:disabled .build-chip:not(.build-chip-sprite) { color: var(--ink-dim); }
+.build-entry:disabled .build-cost { color: #ff8f75; }
 
 /* ── Coarse-pointer bottom sheet (build) ── */
 .menu-sheet {
@@ -387,13 +483,9 @@ function ensureStyle(): void {
   border-bottom: none;
   padding-bottom: calc(6px + env(safe-area-inset-bottom));
 }
-.menu-sheet .menu-sheet-title {
+.menu-sheet .menu-build-head {
   flex: 0 0 auto;
   padding: 12px 16px 8px;
-  font-size: 11px;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--gold-dim);
 }
 .menu-sheet .menu-build-list {
   /* min-height:0 lets this flex child shrink below its content height so its
@@ -408,8 +500,8 @@ function ensureStyle(): void {
   gap: 6px;
 }
 .menu-sheet .build-entry {
-  min-height: 48px;
-  padding: 10px 14px;
+  min-height: 56px;
+  padding: 8px 14px 8px 8px;
 }
 
 /* ── Coarse-pointer bottom action bar (action) ── */

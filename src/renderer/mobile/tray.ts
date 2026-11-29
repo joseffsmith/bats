@@ -73,7 +73,7 @@ import {
 import type { AnimationQueue } from '../animations';
 import type { AudioModule } from '../audio';
 import type { SpriteCache } from '../sprites';
-import { UNIT_LETTER, unitLabel } from '../hud';
+import { UNIT_LETTER, shortfallLabel, unitLabel, unitStatChips } from '../hud';
 
 const PLAYER_NAMES: Record<PlayerId, string> = { 0: 'Vermilion', 1: 'Cobalt' };
 
@@ -566,10 +566,11 @@ export function createTray(deps: TrayDeps): Tray {
         head.className = 'tray-build-head';
         const title = document.createElement('div');
         title.className = 'tray-build-title';
-        title.textContent = TERRAIN_LABEL[tile.terrain].toUpperCase();
+        title.textContent = `Build at ${TERRAIN_LABEL[tile.terrain].toLowerCase()}`;
+        const coffer = state.players[state.currentPlayer].funds;
         const funds = document.createElement('div');
         funds.className = 'tray-build-funds';
-        funds.textContent = `◈ ${money(state.players[state.currentPlayer].funds)}`;
+        funds.textContent = `Coffer ${money(coffer)}`;
         head.append(title, funds);
 
         const list = document.createElement('div');
@@ -584,15 +585,35 @@ export function createTray(deps: TrayDeps): Tray {
           row.disabled = !entry.affordable;
           row.classList.toggle('staged', staged);
           row.setAttribute('aria-pressed', String(staged));
+          // Name + move/range chips stacked, price on the right; an
+          // unaffordable row adds the reason line instead of just fading out.
+          // The sprite keeps full colour either way.
+          const info = document.createElement('span');
+          info.className = 'tray-binfo';
           const name = document.createElement('span');
           name.className = 'tray-bname';
-          name.textContent = entry.label.toUpperCase();
+          name.textContent = entry.label;
+          const stats = document.createElement('span');
+          stats.className = 'tray-bstats';
+          for (const text of unitStatChips(entry.unitType)) {
+            const chip = document.createElement('span');
+            chip.className = 'tray-bstat';
+            chip.textContent = text;
+            stats.appendChild(chip);
+          }
+          info.append(name, stats);
+          if (!entry.affordable) {
+            const reason = document.createElement('span');
+            reason.className = 'tray-breason';
+            reason.textContent = shortfallLabel(entry.cost, coffer);
+            info.appendChild(reason);
+          }
           const price = document.createElement('span');
           price.className = 'tray-bprice';
           price.textContent = money(entry.cost);
           row.append(
             makeSprite(entry.unitType, state.currentPlayer, 'sm'),
-            name,
+            info,
             price,
           );
           row.addEventListener('click', () => {
@@ -1292,9 +1313,9 @@ function ensureStyle(): void {
   gap: 10px;
 }
 .tray-build-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.01em;
   color: var(--ink);
 }
 .tray-build-funds {
@@ -1321,8 +1342,11 @@ function ensureStyle(): void {
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: 10px;
-  padding: 7px 12px;
-  min-height: 52px;
+  padding: 8px 12px;
+  min-height: 56px;
+  /* Rows live in a scrolling flex column: without this they shrink to fit
+     the capped list and a row with a reason line gets squashed. */
+  flex: none;
   cursor: pointer;
   text-align: left;
   font-family: 'IBM Plex Mono', monospace;
@@ -1332,21 +1356,47 @@ function ensureStyle(): void {
   background: var(--panel-2);
   box-shadow: 0 0 0 1px var(--gold-dim), 0 6px 18px -8px rgba(212,168,87,0.45);
 }
-.tray-brow:disabled { opacity: 0.45; cursor: default; }
-.tray-bname {
+/* Unaffordable rows stay legible (no blanket fade): dashed edge, dimmer name,
+   warm-red price and an explicit "Need … · have …" line. */
+.tray-brow:disabled {
+  cursor: default;
+  border-style: dashed;
+  background: transparent;
+}
+.tray-brow .tray-sprite-sm { width: 40px; height: 40px; }
+.tray-binfo {
   flex: 1;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--ink);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tray-bname {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+.tray-brow:disabled .tray-bname { color: var(--ink-dim); }
+.tray-bstats { display: flex; gap: 4px; flex-wrap: wrap; }
+.tray-bstat {
+  font-size: 11px;
+  color: var(--ink-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.tray-breason {
+  font-size: 11.5px;
+  color: #ffab94;
 }
 .tray-bprice {
   font-size: 13px;
   font-feature-settings: 'lnum' 'tnum';
   color: var(--gold);
 }
-.tray-brow:disabled .tray-bprice { color: var(--ink-faint); }
+.tray-brow:disabled .tray-bprice { color: #ff8f75; }
 
 /* ── Tools sheet ── */
 .tray-tools {

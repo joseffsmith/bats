@@ -112,3 +112,30 @@ export function unitLabel(type: UnitType): string {
 function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+// ─────────────────────────── Build-row copy ──────────────────────────────────
+// Shared by the desktop popover (menus.ts) and the mobile build sheet
+// (mobile/tray.ts) so both explain a row the same way.
+
+/** `$1,000` — en-US grouping, no decimals. */
+export function formatMoney(n: number): string {
+  return `$${n.toLocaleString('en-US')}`;
+}
+
+/** Stat chips for a build row: movement and attack range ("Range 2–3" for
+ *  indirect units, "No attack" for transports). Sentence case on purpose. */
+export function unitStatChips(type: UnitType): string[] {
+  const u = UNITS[type];
+  const range =
+    u.maxRange <= 0
+      ? 'No attack'
+      : u.minRange === u.maxRange
+        ? `Range ${u.maxRange}`
+        : `Range ${u.minRange}–${u.maxRange}`;
+  return [`Move ${u.move}`, range];
+}
+
+/** Why a build row is unavailable: "Need $7,000 · have $1,500". */
+export function shortfallLabel(cost: number, funds: number): string {
+  return `Need ${formatMoney(cost)} · have ${formatMoney(funds)}`;
+}

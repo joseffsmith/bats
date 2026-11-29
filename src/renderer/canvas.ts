@@ -243,6 +243,12 @@ export type Overlay = {
   capturable?: Coord[];
   /** Tiles drawn as the currently-previewed move path. */
   movePath?: Coord[];
+  /** Tiles holding an enemy the selected unit can damage — drawn with red
+   *  corner marks (only where that enemy is actually visible this frame). */
+  targets?: Coord[];
+  /** A staged-but-uncommitted move: a translucent copy of `unit` on `at`,
+   *  plus an optional chip ("Tap again to move") explaining the confirm. */
+  stagedGhost?: { unit: Unit; at: Coord; chip?: string } | null;
   /** Single selected unit, drawn with a yellow border. */
   selected?: Coord;
   /** Hover tile, used for the damage tooltip. */
@@ -600,27 +606,30 @@ function drawOverlays(
   for (const c of overlay.capturable ?? []) {
     fillTile(ctx, vp, c, 'rgba(255, 255, 120, 0.22)');
   }
-  // Move range (blue alpha 0.3).
+  // Move range: a light cream wash with crisp per-tile edges, so "where can it
+  // go" brightens the board instead of draining it (the old blue/teal wash
+  // muddied the bright 40×40 terrain) and individual tiles stay countable.
   for (const c of overlay.moveRange ?? []) {
-    fillTile(ctx, vp, c, 'rgba(60, 120, 230, 0.30)');
+    fillTile(ctx, vp, c, 'rgba(255, 244, 210, 0.30)');
   }
+  strokeTileEdges(ctx, vp, overlay.moveRange, 'rgba(255, 250, 232, 0.55)');
   // Attack range (red). Since input.ts subtracts the reachable tiles, this no
-  // longer overlaps the blue fill — the two groups tile disjoint regions.
-  for (const c of overlay.attackRange ?? []) {
-    fillTile(ctx, vp, c, 'rgba(220, 60, 60, 0.34)');
-  }
-  // Crisp 1px outline around the *union boundary* of each group, so a range
-  // reads as one shape instead of a faint stain. Only the outer edges are
-  // stroked (a shared edge between two same-group tiles is skipped), which is
-  // what turns the fill into a contour. Drawn over both fills so the contours
-  // sit on top; the red border sits above blue where they abut.
-  strokeGroupBorder(ctx, vp, overlay.moveRange, 'rgba(120, 175, 255, 0.9)');
-  strokeGroupBorder(
-    ctx,
-    vp,
-    overlay.attackRangeBorder ?? overlay.attackRange,
-    'rgba(240, 105, 95, 0.95)',
-  );
+  // longer overlaps the cream fill — the two groups tile disjoint regions. A
+  // translucent red over green grass blends to mud brown, so the fill is a
+  // light wash plus opaque red diagonal hatching: it reads as red on any
+  // terrain and leaves the tile art visible between the stripes.
+  hatchTiles(ctx, vp, overlay.attackRange, 'rgba(255, 70, 56, 0.16)', 'rgba(255, 58, 46, 0.78)');
+  // Crisp outline around the *union boundary* of each group, so a range reads
+  // as one shape instead of a stain. Only the outer edges are stroked (a shared
+  // edge between two same-group tiles is skipped). Each contour is a 2px
+  // coloured line just inside the edge over a 2px dark line just outside it,
+  // so it holds on both bright grass and dark sea. The red border sits above
+  // the cream where they abut.
+  strokeGroupBorder(ctx, vp, overlay.moveRange, 'rgba(22, 15, 20, 0.55)', 2, -1);
+  strokeGroupBorder(ctx, vp, overlay.moveRange, '#fff6d6', 2, 1);
+  const attackEdge = overlay.attackRangeBorder ?? overlay.attackRange;
+  strokeGroupBorder(ctx, vp, attackEdge, 'rgba(22, 15, 20, 0.55)', 2, -1);
+  strokeGroupBorder(ctx, vp, attackEdge, '#ff5a46', 2, 1);
   // Move-preview path.
   for (const c of overlay.movePath ?? []) {
     fillTile(ctx, vp, c, 'rgba(255, 220, 80, 0.45)');
@@ -693,11 +702,91 @@ function strokeGroupBorder(
   vp: Viewport,
   coords: Coord[] | undefined,
   stroke: string,
+  width = 1,
+  /** Distance of the line's centre INSIDE the group edge (negative = outside). */
+  inset = width / 2,
 ): void {
   if (!coords || coords.length === 0) return;
   const ts = vp.tileSize;
   const inSet = new Set(coords.map((c) => `${c.x},${c.y}`));
   const has = (x: number, y: number): boolean => inSet.has(`${x},${y}`);
+  const o = inset;
+  ctx.save();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'square';
+  ctx.beginPath();
+  for (const c of coords) {
+    const px = vp.origin.x + c.x * ts;
+    const py = vp.origin.y + c.y * ts;
+    if (!has(c.x, c.y - 1)) { ctx.moveTo(px, py + o); ctx.lineTo(px + ts, py + o); } // top
+    if (!has(c.x, c.y + 1)) { ctx.moveTo(px, py + ts - o); ctx.lineTo(px + ts, py + ts - o); } // bottom
+    if (!has(c.x - 1, c.y)) { ctx.moveTo(px + o, py); ctx.lineTo(px + o, py + ts); } // left
+    if (!has(c.x + 1, c.y)) { ctx.moveTo(px + ts - o, py); ctx.lineTo(px + ts - o, py + ts); } // right
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Wash + 45° stripes over a group of tiles, clipped to the group so stripes
+ *  run continuously across neighbouring tiles. Stripe pitch scales with the
+ *  tile (≈5 stripes per tile) so the density reads the same at 24px and 80px. */
+function hatchTiles(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  coords: Coord[] | undefined,
+  wash: string,
+  stripe: string,
+): void {
+  if (!coords || coords.length === 0) return;
+  const ts = vp.tileSize;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  ctx.save();
+  ctx.beginPath();
+  for (const c of coords) {
+    const px = vp.origin.x + c.x * ts;
+    const py = vp.origin.y + c.y * ts;
+    ctx.rect(px, py, ts, ts);
+    minX = Math.min(minX, px);
+    minY = Math.min(minY, py);
+    maxX = Math.max(maxX, px + ts);
+    maxY = Math.max(maxY, py + ts);
+  }
+  ctx.fillStyle = wash;
+  ctx.fill();
+  ctx.clip();
+  const pitch = Math.max(5, Math.round(ts / 5));
+  ctx.strokeStyle = stripe;
+  ctx.lineWidth = Math.max(1.25, ts * 0.045);
+  ctx.beginPath();
+  const h = maxY - minY;
+  // Each stripe runs from (x, maxY) to (x + h, minY), i.e. along X + Y = x +
+  // maxY. Anchor that constant to the board origin (not the group's bbox) so
+  // the pattern doesn't crawl as the range changes shape between selections.
+  const raw = minX - h + maxY - vp.origin.x - vp.origin.y;
+  const phase = ((raw % pitch) + pitch) % pitch;
+  const start = minX - h - phase;
+  for (let x = start; x <= maxX; x += pitch) {
+    ctx.moveTo(x, maxY);
+    ctx.lineTo(x + h, minY);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 1px inner edge on every tile of a group — the "crisp tile edges" that keep
+ *  a light wash countable tile by tile. */
+function strokeTileEdges(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  coords: Coord[] | undefined,
+  stroke: string,
+): void {
+  if (!coords || coords.length === 0) return;
+  const ts = vp.tileSize;
   ctx.save();
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 1;
@@ -705,12 +794,149 @@ function strokeGroupBorder(
   for (const c of coords) {
     const px = vp.origin.x + c.x * ts;
     const py = vp.origin.y + c.y * ts;
-    if (!has(c.x, c.y - 1)) { ctx.moveTo(px, py + 0.5); ctx.lineTo(px + ts, py + 0.5); } // top
-    if (!has(c.x, c.y + 1)) { ctx.moveTo(px, py + ts - 0.5); ctx.lineTo(px + ts, py + ts - 0.5); } // bottom
-    if (!has(c.x - 1, c.y)) { ctx.moveTo(px + 0.5, py); ctx.lineTo(px + 0.5, py + ts); } // left
-    if (!has(c.x + 1, c.y)) { ctx.moveTo(px + ts - 0.5, py); ctx.lineTo(px + ts - 0.5, py + ts); } // right
+    ctx.rect(px + 1.5, py + 1.5, ts - 3, ts - 3);
   }
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Red corner brackets on a target tile (dark under-stroke so they read on
+ *  any terrain). Static — no pulse — so golden captures stay byte-stable. */
+function drawTargetMarks(ctx: CanvasRenderingContext2D, vp: Viewport, c: Coord): void {
+  const ts = vp.tileSize;
+  const p = tileTopLeft(vp, c);
+  const len = Math.max(5, Math.round(ts * 0.26));
+  const w = Math.max(2, Math.round(ts * 0.06));
+  const o = w / 2 + 1;
+  const corners: Array<[number, number, number, number]> = [
+    [p.x + o, p.y + o, 1, 1],
+    [p.x + ts - o, p.y + o, -1, 1],
+    [p.x + o, p.y + ts - o, 1, -1],
+    [p.x + ts - o, p.y + ts - o, -1, -1],
+  ];
+  ctx.save();
+  ctx.lineCap = 'square';
+  ctx.lineJoin = 'miter';
+  for (const [colour, width] of [['rgba(22, 15, 20, 0.8)', w + 2], ['#ff4636', w]] as const) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const [x, y, dx, dy] of corners) {
+      ctx.moveTo(x, y + dy * len);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + dx * len, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Staged move: the unit drawn translucent on its destination, plus an optional
+ * chip beside the tile ("Tap again to move"). The chip tries above / below
+ * the tile (centred, then flush to either side), clamped to the board, and
+ * takes the first spot that covers no drawn unit — else the one covering the
+ * fewest — so it never hides the enemy you're about to walk up to.
+ */
+function drawStagedGhost(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  ghost: { unit: Unit; at: Coord; chip?: string },
+  sprites: SpriteCache | undefined,
+  boardW: number,
+  boardH: number,
+  occupied: ReadonlySet<string>,
+): void {
+  const ts = vp.tileSize;
+  const p = tileTopLeft(vp, ghost.at);
+  ctx.save();
+  ctx.globalAlpha = 0.62;
+  let drew = false;
+  if (sprites) {
+    try {
+      const variant = ghost.unit.hp < 50 ? 'damaged' : 'clean';
+      const img = sprites.get(ghost.unit.type, ghost.unit.owner, variant);
+      const drawSize = ts * SPRITE_DRAW_SCALE;
+      const off = (drawSize - ts) / 2;
+      ctx.drawImage(img, p.x - off, p.y - off, drawSize, drawSize);
+      drew = true;
+    } catch {
+      drew = false;
+    }
+  }
+  if (!drew) {
+    const inset = Math.max(3, Math.floor(ts * 0.12));
+    ctx.fillStyle = PLAYER_COLOURS[ghost.unit.owner].fill;
+    ctx.fillRect(p.x + inset, p.y + inset, ts - inset * 2, ts - inset * 2);
+  }
+  ctx.restore();
+  // Dashed cream frame: "this is where it WOULD stand", not a real unit.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 246, 214, 0.95)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([Math.max(3, ts * 0.1), Math.max(3, ts * 0.08)]);
+  ctx.strokeRect(p.x + 2.5, p.y + 2.5, ts - 5, ts - 5);
+  ctx.restore();
+
+  if (!ghost.chip) return;
+  ctx.save();
+  const fontPx = Math.max(11, Math.min(13, Math.round(ts * 0.26)));
+  ctx.font = `600 ${fontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  const padX = 8;
+  const h = fontPx + 10;
+  const w = Math.ceil(ctx.measureText(ghost.chip).width) + padX * 2;
+  const left = vp.origin.x + 2;
+  const right = vp.origin.x + boardW - 2;
+  const top = vp.origin.y + 2;
+  const bottom = vp.origin.y + boardH - 2;
+  const clampX = (cx: number): number => Math.max(left, Math.min(cx, right - w));
+  const clampY = (cy: number): number => Math.max(top, Math.min(cy, bottom - h));
+  const above = p.y - h - 4;
+  const below = p.y + ts + 4;
+  const xs = [p.x + ts / 2 - w / 2, p.x + ts - w, p.x];
+  const candidates: Array<{ x: number; y: number }> = [];
+  for (const cy of [above, below]) {
+    for (const cx of xs) candidates.push({ x: clampX(cx), y: clampY(cy) });
+  }
+  // Count drawn units (other than the ghost's own tile) under a chip rect.
+  const covers = (c: { x: number; y: number }): number => {
+    let n = 0;
+    const tx0 = Math.floor((c.x - vp.origin.x) / ts);
+    const tx1 = Math.floor((c.x + w - 1 - vp.origin.x) / ts);
+    const ty0 = Math.floor((c.y - vp.origin.y) / ts);
+    const ty1 = Math.floor((c.y + h - 1 - vp.origin.y) / ts);
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        if (tx === ghost.at.x && ty === ghost.at.y) continue;
+        if (occupied.has(`${tx},${ty}`)) n++;
+      }
+    }
+    // The ghost tile itself must never be covered — that's what you click.
+    const overGhost = c.x < p.x + ts && c.x + w > p.x && c.y < p.y + ts && c.y + h > p.y;
+    return n + (overGhost ? 100 : 0);
+  };
+  let best = candidates[0]!;
+  let bestScore = covers(best);
+  for (const c of candidates.slice(1)) {
+    if (bestScore === 0) break;
+    const score = covers(c);
+    if (score < bestScore) {
+      best = c;
+      bestScore = score;
+    }
+  }
+  const { x, y } = best;
+  ctx.fillStyle = 'rgba(22, 15, 20, 0.92)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 246, 214, 0.9)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#fff6d6';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ghost.chip, x + padX, y + h / 2 + 0.5);
   ctx.restore();
 }
 
@@ -741,6 +967,12 @@ function drawUnits(
   const fogVisible = fogViewer !== null ? visibleTiles(state, fogViewer) : null;
   const observer: PlayerId = fogViewer ?? state.currentPlayer;
   const fogOn = fogVisible !== null;
+  // Tiles where a visible enemy (of the current player) is actually drawn this
+  // frame — target corner marks only land on these, so a fog-hidden enemy
+  // never gets bracketed.
+  const drawnEnemyTiles = new Set<string>();
+  // Every tile with a drawn unit — the staged-move chip steers around these.
+  const drawnUnitTiles = new Set<string>();
 
   for (const unit of Object.values(state.units)) {
     // Loaded cargo isn't drawn separately — its carrier renders a cargo
@@ -752,6 +984,9 @@ function drawUnits(
     //   - fog disk (when fog is on)
     //   - forest-hides-ground (when fog is on)
     if (!isVisibleTo(state, unit, observer, fogOn)) continue;
+    const tileKey = `${unit.pos.x},${unit.pos.y}`;
+    drawnUnitTiles.add(tileKey);
+    if (unit.owner !== state.currentPlayer) drawnEnemyTiles.add(tileKey);
     drawUnit(
       ctx,
       vp,
@@ -761,6 +996,7 @@ function drawUnits(
       flashTargetIds.has(unit.id) ? anim.flashIntensity(unit.id) : 0,
       hpTweenById.get(unit.id),
       sprites,
+      isUnitDone(state, unit),
     );
   }
 
@@ -805,6 +1041,18 @@ function drawUnits(
   // the reducer; the renderer just reads from `state.players[viewer]`.
   if (fogOn && fogVisible !== null) {
     drawGhosts(ctx, state, vp, observer, fogVisible, sprites);
+  }
+
+  // Target corner marks over the enemy sprites they bracket.
+  for (const c of overlay.targets ?? []) {
+    if (drawnEnemyTiles.has(`${c.x},${c.y}`)) drawTargetMarks(ctx, vp, c);
+  }
+
+  // Staged move ghost + its confirm chip.
+  if (overlay.stagedGhost) {
+    const cols = state.map[0]?.length ?? 0;
+    const rows = state.map.length;
+    drawStagedGhost(ctx, vp, overlay.stagedGhost, sprites, cols * ts, rows * ts, drawnUnitTiles);
   }
 
   // Attack effects (muzzle flash + projectile + impact) — drawn on top of
@@ -877,6 +1125,16 @@ function drawGhosts(
   }
 }
 
+/**
+ * "Done" = the CURRENT player's unit has spent its turn (moved + acted, or was
+ * built this turn). The other side's flags are stale until their next turn
+ * starts (the reducer only resets the incoming player), so enemy units never
+ * read as done — that would claim something about a turn that isn't theirs.
+ */
+export function isUnitDone(state: GameState, unit: Unit): boolean {
+  return unit.owner === state.currentPlayer && unit.hasMoved && unit.hasActed;
+}
+
 function drawUnit(
   ctx: CanvasRenderingContext2D,
   vp: Viewport,
@@ -886,6 +1144,7 @@ function drawUnit(
   flashIntensity: number,
   hpTween: Anim | undefined,
   sprites: SpriteCache | undefined,
+  done: boolean,
 ): void {
   const ts = vp.tileSize;
   // Resolve render position — interpolate along the move path if mid-animation.
@@ -927,9 +1186,9 @@ function drawUnit(
     renderX = p.x;
     renderY = p.y;
     // Idle bob — subtle ±1px vertical sine wobble, phase per-unit so the
-    // platoon doesn't breathe in lockstep. Greyed-out (acted) units don't
-    // bob; mid-MOVE units don't either (handled above).
-    if (!(unit.hasMoved && unit.hasActed)) {
+    // platoon doesn't breathe in lockstep. Done (acted) units hold still;
+    // mid-MOVE units don't bob either (handled above).
+    if (!done) {
       const hash = idleHash(unit.id);
       // ambientPhaseMs() freezes this to a constant when ambient is off so the
       // platoon holds still for byte-stable screenshots.
@@ -963,7 +1222,7 @@ function drawUnit(
   if (sprites) {
     try {
       const variant = unit.hp < 50 ? 'damaged' : 'clean';
-      const img = sprites.get(unit.type, unit.owner, variant);
+      const img = sprites.get(unit.type, unit.owner, variant, done);
       const drawSize = ts * SPRITE_DRAW_SCALE;
       const drawOffset = (drawSize - ts) / 2;
       ctx.drawImage(img, renderX - drawOffset, renderY - drawOffset, drawSize, drawSize);
@@ -973,7 +1232,7 @@ function drawUnit(
     }
   }
   if (!drewSprite) {
-    ctx.fillStyle = palette.fill;
+    ctx.fillStyle = done ? '#77736b' : palette.fill;
     ctx.fillRect(renderX + inset, renderY + inset, size, size);
     // Letter only on the fallback path — sprites carry their own silhouette.
     ctx.fillStyle = palette.letter;
@@ -1004,10 +1263,13 @@ function drawUnit(
     }
   }
 
-  // Greyed if the unit has acted (visual hint for hot-seat play).
-  if (unit.hasMoved && unit.hasActed) {
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(renderX + inset, renderY + inset, size, size);
+  // Done: the sprite is already the desaturated bake; a small check badge in
+  // the top-right corner says "spent this turn" in a way damage never does
+  // (damage = darker + soot + HP digit bottom-right). Sits left of the cargo
+  // dot when a transport carries cargo so the two never overlap.
+  if (done) {
+    const hasCargo = unit.cargo !== undefined && unit.cargo.length > 0;
+    drawDoneBadge(ctx, renderX, renderY, ts, hasCargo);
   }
 
   // HP bar if damaged. Tween between fromHp/toHp when an HP tween anim is
@@ -1083,6 +1345,37 @@ function drawUnit(
     // Progress number beside the flag.
     drawPixelNumber(ctx, numText, bx + poleW + pennW + gap, by, numH, 'left', 'top');
   }
+}
+
+/** Dark disc with a cream tick, top-right of the tile (shifted left when the
+ *  cargo dot already owns that corner). Pure vector so it stays crisp at any
+ *  tile size; ~22% of the tile, never under 9px so it reads on a phone. */
+function drawDoneBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  ts: number,
+  shiftLeft: boolean,
+): void {
+  const r = Math.max(4.5, ts * 0.11);
+  let cx = x + ts - r - 3;
+  if (shiftLeft) cx -= Math.max(3, Math.floor(ts * 0.10)) * 2 + 3;
+  const cy = y + r + 3;
+  ctx.save();
+  ctx.fillStyle = 'rgba(22, 15, 20, 0.88)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f6f0c4';
+  ctx.lineWidth = Math.max(1.5, r * 0.32);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.45, cy + r * 0.02);
+  ctx.lineTo(cx - r * 0.1, cy + r * 0.38);
+  ctx.lineTo(cx + r * 0.5, cy - r * 0.36);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function tileTopLeft(vp: Viewport, c: Coord): { x: number; y: number } {

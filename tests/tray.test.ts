@@ -488,8 +488,8 @@ describe('tray — build staging', () => {
   it('renders [data-build-entry] rows with prices; unaffordable rows are disabled', () => {
     openBuild();
     expect(trayState()).toBe('build-menu-open');
-    expect(q('.tray-build-title').textContent).toBe('FACTORY');
-    expect(q('.tray-build-funds').textContent).toBe('◈ $5,000');
+    expect(q('.tray-build-title').textContent).toBe('Build at factory');
+    expect(q('.tray-build-funds').textContent).toBe('Coffer $5,000');
 
     const rows = Array.from(
       document.querySelectorAll<HTMLButtonElement>('[data-build-entry]'),
@@ -501,6 +501,17 @@ describe('tray — build staging', () => {
     ]);
     expect(rows.map((r) => r.disabled)).toEqual([false, false, true]);
     expect(rows[1]!.querySelector('.tray-bprice')!.textContent).toBe('$4,000');
+
+    // Every row carries move/range chips; only the unaffordable one explains
+    // why it's out of reach, against the coffer shown in the header.
+    const chips = (r: HTMLElement): string[] =>
+      Array.from(r.querySelectorAll('.tray-bstat')).map((c) => c.textContent ?? '');
+    expect(chips(rows[0]!)).toEqual(['Move 3', 'Range 1']);
+    expect(chips(rows[2]!)).toEqual(['Move 6', 'Range 1']);
+    expect(rows[1]!.querySelector('.tray-breason')).toBeNull();
+    expect(rows[2]!.querySelector('.tray-breason')!.textContent).toBe(
+      'Need $7,000 · have $5,000',
+    );
   });
 
   it('first tap stages, and the staged row is highlighted', () => {

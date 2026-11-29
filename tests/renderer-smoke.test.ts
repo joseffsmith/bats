@@ -81,6 +81,11 @@ function makeCtxStub(): CanvasRenderingContext2D {
     shadowColor: '#000',
     shadowBlur: 0,
     shadowOffsetY: 0,
+    rect: noop,
+    clip: noop,
+    roundRect: noop,
+    measureText: (t: string) => ({ width: t.length * 7 }),
+    lineJoin: 'miter',
   };
   return stub as unknown as CanvasRenderingContext2D;
 }
@@ -234,6 +239,35 @@ describe('renderer smoke', () => {
     expect(() =>
       renderer.draw(emitter.getState(), input.getOverlay(), animQueue),
     ).not.toThrow();
+  });
+
+  it('draws every UX overlay (hatched range, target marks, ghost + chip, done badge)', () => {
+    const { renderer, emitter, input, animQueue } = mount();
+    // An enemy in reach (target marks) and a second own unit that has already
+    // acted (done sprite + check badge).
+    const s = structuredClone(emitter.getState());
+    const p0 = Object.values(s.units).find((u) => u.owner === 0)!;
+    const p1 = Object.values(s.units).find((u) => u.owner === 1)!;
+    p1.pos = { x: p0.pos.x + 3, y: p0.pos.y };
+    s.units.done1 = { ...structuredClone(p0), id: 'done1', pos: { x: p0.pos.x, y: p0.pos.y + 2 }, hasMoved: true, hasActed: true };
+    emitter.setState(s);
+    renderer.draw(emitter.getState(), input.getOverlay(), animQueue);
+
+    const ts = renderer.getViewport().tileSize;
+    const at = (c: { x: number; y: number }): void => {
+      const px = renderer.tileToPixel(c);
+      input.click(px.x + ts / 2, px.y + ts / 2);
+    };
+    at(p0.pos);
+    const selected = input.getOverlay();
+    expect(selected.targets?.length).toBe(1);
+    expect(() => renderer.draw(emitter.getState(), selected, animQueue)).not.toThrow();
+
+    at({ x: p0.pos.x + 1, y: p0.pos.y });
+    expect(input.getState().kind).toBe('move-previewed');
+    const staged = input.getOverlay();
+    expect(staged.stagedGhost?.chip).toBe('Click again to move');
+    expect(() => renderer.draw(emitter.getState(), staged, animQueue)).not.toThrow();
   });
 
   it('right-click cancels back to idle', () => {
