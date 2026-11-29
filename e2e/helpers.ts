@@ -168,20 +168,24 @@ export function settleFrames(page: Page, n = 2): Promise<void> {
 /**
  * Real mouse click at a tile's centre. Afterwards, wait for the click to have
  * been *processed*: a tile click always moves the input state machine to a new
- * node and/or appends an applied action. We poll for that rather than sleeping.
- * If the click committed an action that animates, callers `awaitIdle` next.
+ * node, appends an applied action, or (in attack-targeting) pins a target —
+ * the first click on an enemy pins its forecast without changing node or
+ * history. We poll for any of those rather than sleeping. If the click
+ * committed an action that animates, callers `awaitIdle` next.
  */
 export async function clickTile(page: Page, tile: { x: number; y: number }): Promise<void> {
   const before = await page.evaluate(() => {
     const b = (window as unknown as BatsWindow).__bats;
-    return { kind: b.input.getInputState().kind, hist: b.history.length };
+    const s = b.input.getInputState() as { kind: string; pinned?: { id: string } | null };
+    return { node: `${s.kind}:${s.pinned?.id ?? ''}`, hist: b.history.length };
   });
   const p = await stableTileToScreen(page, tile);
   await page.mouse.click(p.x, p.y);
   await page.waitForFunction(
-    (b0: { kind: string; hist: number }) => {
+    (b0: { node: string; hist: number }) => {
       const b = (window as unknown as BatsWindow).__bats;
-      return b.input.getInputState().kind !== b0.kind || b.history.length !== b0.hist;
+      const s = b.input.getInputState() as { kind: string; pinned?: { id: string } | null };
+      return `${s.kind}:${s.pinned?.id ?? ''}` !== b0.node || b.history.length !== b0.hist;
     },
     { timeout: 10_000, polling: 50 },
     before,
