@@ -150,7 +150,7 @@ function ensureStyle(): void {
   place-items: center;
   pointer-events: auto;
   animation: handoff-fade 0.25s ease both;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
 }
 .handoff-scrim[hidden] { display: none; }
 @keyframes handoff-fade {
@@ -188,7 +188,7 @@ function ensureStyle(): void {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 600;
   font-size: 18px;
   letter-spacing: 0.06em;
@@ -210,12 +210,11 @@ function ensureStyle(): void {
 }
 .handoff-title {
   margin: 0;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 500;
   font-size: 30px;
   line-height: 1.1;
   color: var(--ink);
-  font-variation-settings: 'opsz' 144, 'SOFT' 30;
 }
 .handoff-scrim[data-player="0"] .handoff-title { color: var(--p1); }
 .handoff-scrim[data-player="1"] .handoff-title { color: var(--p2); }
@@ -230,7 +229,7 @@ function ensureStyle(): void {
   border: 1px solid var(--gold-dim);
   color: var(--ink);
   padding: 11px 26px;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.2em;

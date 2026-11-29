@@ -1047,7 +1047,7 @@ function ensureStyle(): void {
   left: 0; right: 0; bottom: 0;
   pointer-events: none;
   z-index: 15;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
   /* Local palette: the three semantic accents the theme has no var for. */
   --tray-green: #6a9b52;
   --tray-cyan: #8cd2d8;
@@ -1072,7 +1072,7 @@ function ensureStyle(): void {
 .tray-actions:empty { display: none; }
 
 .tray-objective {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-size: 17px;
   line-height: 1.3;
   color: var(--ink);
@@ -1180,7 +1180,7 @@ function ensureStyle(): void {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.13em;
@@ -1230,7 +1230,7 @@ function ensureStyle(): void {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -1295,7 +1295,7 @@ function ensureStyle(): void {
   min-width: 0;
 }
 .tray-dmg {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-feature-settings: 'lnum' 'tnum';
   font-size: 24px;
   font-weight: 600;
@@ -1349,7 +1349,7 @@ function ensureStyle(): void {
   flex: none;
   cursor: pointer;
   text-align: left;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
 }
 .tray-brow.staged {
   border-color: var(--gold);
@@ -1437,7 +1437,7 @@ function ensureStyle(): void {
   border: 1px solid var(--rule);
   border-radius: 8px;
   color: var(--ink);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
   padding: 0 10px;
 }
@@ -1457,8 +1457,8 @@ function ensureStyle(): void {
   color: var(--gold-dim);
 }
 .tray-comp-title {
-  font-family: 'Fraunces', serif;
-  font-style: italic;
+  font-family: var(--font-px);
+  font-style: normal;
   font-size: 26px;
   color: var(--ink);
 }

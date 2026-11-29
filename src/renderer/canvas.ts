@@ -44,7 +44,19 @@ const DEFAULT_TILE_SIZE = 48;
  *  colour grade) darken the dead space around the map the way they darken the
  *  board, instead of stamping their tint onto transparent pixels — which read
  *  as a parchment-white surround against the dark mobile chrome. */
-const PAGE_BG = '#14110d';
+const PAGE_BG = '#0a1322';
+
+/** Night Ops canvas type: Chakra Petch for UI text, Silkscreen for the pixel
+ *  grid references. Both are self-hosted (public/fonts) and already loaded by
+ *  the DOM chrome, so canvas text picks them up without its own FontFace. */
+const FONT_UI = "'Chakra Petch', system-ui, sans-serif";
+const FONT_PX = "'Silkscreen', ui-monospace, monospace";
+
+/** Night Ops accents shared by the canvas overlays (mirror index.html). */
+const AMBER = '#ffb547';
+const AMBER_SOFT = '#ffcf87';
+const NAVY = '#0a1322';
+const RULE = '#2a3c5c';
 
 /** Outer gutter (CSS px) kept clear on every side of the grid when fitting. */
 const MARGIN = 12;
@@ -479,6 +491,7 @@ export function createCanvasRenderer(
     if (deps.camera) {
       ctx.fillStyle = PAGE_BG;
       ctx.fillRect(0, 0, vp.width, vp.height);
+      drawBlueprintGrid(ctx, vp);
     }
 
     // Apply camera shake: translate the drawing transform a couple pixels so
@@ -509,8 +522,15 @@ export function createCanvasRenderer(
     // keeps the reference image clean.
     if (ambientEnabled) drawFactorySmoke(ctx, state, vp);
     if (fog.on) drawFogMask(ctx, state, vp, viewer);
+    // Desktop's surround is the transparent canvas over the page's navy
+    // blueprint grid; a multiply pass would stamp its tint onto those
+    // transparent pixels (the old beige "light table"), so clip the two board
+    // passes to the framed board there. Mobile lays opaque page pixels first.
+    ctx.save();
+    if (!deps.camera) clipToBoard(ctx, state, vp);
     drawVignette(ctx, vp);
     drawColourGrade(ctx, vp, deps.mapName);
+    ctx.restore();
     drawWinnerBanner(ctx, state, vp);
   }
 
@@ -529,8 +549,10 @@ export function createCanvasRenderer(
 
 // ─────────────────────────── Drawing primitives ──────────────────────────────
 
-/** Warm bezel + corner brackets around the grid bounds. Matches the DOM
- *  chrome's almanac aesthetic. */
+/** Night Ops board mount: the grid sits in a 1px amber ring, a 3px navy gap
+ *  and an outer steel ring (the design's triple box-shadow), with amber corner
+ *  ticks and Silkscreen grid references — A, B, C… along the top and 1, 2, 3…
+ *  down the left — on the blueprint margin. Desktop only (see draw()). */
 function drawBoardFrame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -539,47 +561,105 @@ function drawBoardFrame(
   const map = state.map;
   const cols = map[0]?.length ?? 0;
   const rows = map.length;
-  const gridW = cols * vp.tileSize;
-  const gridH = rows * vp.tileSize;
+  const ts = vp.tileSize;
+  const gridW = cols * ts;
+  const gridH = rows * ts;
   const ox = vp.origin.x;
   const oy = vp.origin.y;
-  const pad = 14;
-  const fx = ox - pad;
-  const fy = oy - pad;
-  const fw = gridW + pad * 2;
-  const fh = gridH + pad * 2;
 
-  // Drop shadow.
+  // Soft drop shadow + navy plate under the rings.
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 12;
-  // Frame body — warm diagonal gradient.
-  const grad = ctx.createLinearGradient(fx, fy, fx, fy + fh);
-  grad.addColorStop(0, '#3a3024');
-  grad.addColorStop(1, '#2a2419');
-  ctx.fillStyle = grad;
-  ctx.fillRect(fx, fy, fw, fh);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = NAVY;
+  ctx.fillRect(ox - 5, oy - 5, gridW + 10, gridH + 10);
   ctx.restore();
 
-  // Inner highlight rule (gold).
-  ctx.strokeStyle = 'rgba(212, 168, 87, 0.18)';
+  // Outer steel ring (5px out), inner amber ring (hugging the grid).
+  ctx.save();
   ctx.lineWidth = 1;
-  ctx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1);
+  ctx.strokeStyle = RULE;
+  ctx.strokeRect(ox - 4.5, oy - 4.5, gridW + 9, gridH + 9);
+  ctx.strokeStyle = AMBER;
+  ctx.strokeRect(ox - 0.5, oy - 0.5, gridW + 1, gridH + 1);
+  // Amber corner ticks on the outer ring.
+  ctx.lineWidth = 2;
+  const arm = 10;
+  const fx = ox - 5;
+  const fy = oy - 5;
+  const fw = gridW + 10;
+  const fh = gridH + 10;
+  bracket(ctx, fx, fy, arm, arm);
+  bracket(ctx, fx + fw, fy, -arm, arm);
+  bracket(ctx, fx, fy + fh, arm, -arm);
+  bracket(ctx, fx + fw, fy + fh, -arm, -arm);
+  ctx.restore();
 
-  // Corner brackets.
-  ctx.strokeStyle = 'rgba(212, 168, 87, 0.55)';
+  drawGridRefs(ctx, cols, rows, vp);
+}
+
+/** Column letters (A…Z, AA…) for grid references. */
+export function columnRef(x: number): string {
+  let n = x;
+  let out = '';
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
+}
+
+/** Silkscreen grid references in the margin outside the frame rings. */
+function drawGridRefs(
+  ctx: CanvasRenderingContext2D,
+  cols: number,
+  rows: number,
+  vp: Viewport,
+): void {
+  const ts = vp.tileSize;
+  const size = Math.max(8, Math.min(11, Math.round(ts * 0.16)));
+  const gap = 6 + Math.ceil(size / 2) + 2; // clear of the 5px rings
+  ctx.save();
+  ctx.font = `${size}px ${FONT_PX}`;
+  ctx.fillStyle = '#9fb0c8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let x = 0; x < cols; x++) {
+    ctx.fillText(columnRef(x), vp.origin.x + x * ts + ts / 2, vp.origin.y - gap);
+  }
+  for (let y = 0; y < rows; y++) {
+    ctx.fillText(String(y + 1), vp.origin.x - gap, vp.origin.y + y * ts + ts / 2);
+  }
+  ctx.restore();
+}
+
+/** Clip to the framed board (grid + rings) so board-only passes stay on it. */
+function clipToBoard(ctx: CanvasRenderingContext2D, state: GameState, vp: Viewport): void {
+  const cols = state.map[0]?.length ?? 0;
+  const rows = state.map.length;
+  ctx.beginPath();
+  ctx.rect(vp.origin.x - 5, vp.origin.y - 5, cols * vp.tileSize + 10, rows * vp.tileSize + 10);
+  ctx.clip();
+}
+
+/** 20px blueprint grid over the opaque mobile page fill (the desktop page gets
+ *  the same grid from CSS behind its transparent canvas). */
+function drawBlueprintGrid(ctx: CanvasRenderingContext2D, vp: Viewport): void {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120, 170, 230, 0.07)';
   ctx.lineWidth = 1;
-  const armLen = 14;
-  const inset = 5;
-  // top-left
-  bracket(ctx, fx + inset, fy + inset, armLen, armLen);
-  // top-right
-  bracket(ctx, fx + fw - inset, fy + inset, -armLen, armLen);
-  // bottom-left
-  bracket(ctx, fx + inset, fy + fh - inset, armLen, -armLen);
-  // bottom-right
-  bracket(ctx, fx + fw - inset, fy + fh - inset, -armLen, -armLen);
+  ctx.beginPath();
+  for (let x = 0.5; x < vp.width; x += 20) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, vp.height);
+  }
+  for (let y = 0.5; y < vp.height; y += 20) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(vp.width, y);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 function bracket(
@@ -589,6 +669,7 @@ function bracket(
   dx: number,
   dy: number,
 ): void {
+  ctx.strokeStyle = AMBER;
   ctx.beginPath();
   ctx.moveTo(x + dx, y + 0.5);
   ctx.lineTo(x + 0.5, y + 0.5);
@@ -610,9 +691,9 @@ function drawOverlays(
   // go" brightens the board instead of draining it (the old blue/teal wash
   // muddied the bright 40×40 terrain) and individual tiles stay countable.
   for (const c of overlay.moveRange ?? []) {
-    fillTile(ctx, vp, c, 'rgba(255, 244, 210, 0.30)');
+    fillTile(ctx, vp, c, 'rgba(255, 214, 150, 0.30)');
   }
-  strokeTileEdges(ctx, vp, overlay.moveRange, 'rgba(255, 250, 232, 0.55)');
+  strokeTileEdges(ctx, vp, overlay.moveRange, 'rgba(255, 228, 180, 0.55)');
   // Attack range (red). Since input.ts subtracts the reachable tiles, this no
   // longer overlaps the cream fill — the two groups tile disjoint regions. A
   // translucent red over green grass blends to mud brown, so the fill is a
@@ -626,13 +707,13 @@ function drawOverlays(
   // so it holds on both bright grass and dark sea. The red border sits above
   // the cream where they abut.
   strokeGroupBorder(ctx, vp, overlay.moveRange, 'rgba(22, 15, 20, 0.55)', 2, -1);
-  strokeGroupBorder(ctx, vp, overlay.moveRange, '#fff6d6', 2, 1);
+  strokeGroupBorder(ctx, vp, overlay.moveRange, AMBER_SOFT, 2, 1);
   const attackEdge = overlay.attackRangeBorder ?? overlay.attackRange;
   strokeGroupBorder(ctx, vp, attackEdge, 'rgba(22, 15, 20, 0.55)', 2, -1);
   strokeGroupBorder(ctx, vp, attackEdge, '#ff5a46', 2, 1);
   // Move-preview path.
   for (const c of overlay.movePath ?? []) {
-    fillTile(ctx, vp, c, 'rgba(255, 220, 80, 0.45)');
+    fillTile(ctx, vp, c, 'rgba(255, 181, 71, 0.42)');
   }
   // Selected unit: animated dashed ring instead of a static border.
   if (overlay.selected) {
@@ -640,7 +721,7 @@ function drawOverlays(
     const py = vp.origin.y + overlay.selected.y * ts;
     ctx.save();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#ffd84a';
+    ctx.strokeStyle = AMBER;
     // Dash pattern: 4 dashes per cycle, ~6deg/cycle phase per ms. Frozen when
     // ambient is off so the ring doesn't rotate between golden captures.
     const phase = (ambientPhaseMs() / 1000) * 30; // deg/s
@@ -872,7 +953,7 @@ function drawStagedGhost(
   ctx.restore();
   // Dashed cream frame: "this is where it WOULD stand", not a real unit.
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 246, 214, 0.95)';
+  ctx.strokeStyle = AMBER_SOFT;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([Math.max(3, ts * 0.1), Math.max(3, ts * 0.08)]);
   ctx.strokeRect(p.x + 2.5, p.y + 2.5, ts - 5, ts - 5);
@@ -881,7 +962,7 @@ function drawStagedGhost(
   if (!ghost.chip) return;
   ctx.save();
   const fontPx = Math.max(11, Math.min(13, Math.round(ts * 0.26)));
-  ctx.font = `600 ${fontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  ctx.font = `700 ${fontPx}px ${FONT_UI}`;
   const padX = 8;
   const h = fontPx + 10;
   const w = Math.ceil(ctx.measureText(ghost.chip).width) + padX * 2;
@@ -926,14 +1007,19 @@ function drawStagedGhost(
     }
   }
   const { x, y } = best;
-  ctx.fillStyle = 'rgba(22, 15, 20, 0.92)';
+  // Chamfered amber tag (the design's primary-button cut corners).
+  const cut = Math.min(6, h / 3);
+  ctx.fillStyle = AMBER;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, h / 2);
+  ctx.moveTo(x + cut, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h - cut);
+  ctx.lineTo(x + w - cut, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x, y + cut);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 246, 214, 0.9)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = '#fff6d6';
+  ctx.fillStyle = '#1a1206';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(ghost.chip, x + padX, y + h / 2 + 0.5);
@@ -1116,7 +1202,7 @@ function drawGhosts(
       ctx.fillStyle = palette.fill;
       ctx.fillRect(p.x + inset, p.y + inset, size, size);
       ctx.fillStyle = palette.letter;
-      ctx.font = `bold ${Math.floor(ts * 0.45)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.font = `bold ${Math.floor(ts * 0.45)}px ${FONT_UI}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(UNIT_LETTER[ghost.type], p.x + ts / 2, p.y + ts / 2 + ts * 0.02);
@@ -1236,7 +1322,7 @@ function drawUnit(
     ctx.fillRect(renderX + inset, renderY + inset, size, size);
     // Letter only on the fallback path — sprites carry their own silhouette.
     ctx.fillStyle = palette.letter;
-    ctx.font = `bold ${Math.floor(ts * 0.45)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.font = `bold ${Math.floor(ts * 0.45)}px ${FONT_UI}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(UNIT_LETTER[unit.type], renderX + ts / 2, renderY + ts / 2 + ts * 0.02);
@@ -1362,11 +1448,14 @@ function drawDoneBadge(
   if (shiftLeft) cx -= Math.max(3, Math.floor(ts * 0.10)) * 2 + 3;
   const cy = y + r + 3;
   ctx.save();
-  ctx.fillStyle = 'rgba(22, 15, 20, 0.88)';
+  ctx.fillStyle = 'rgba(10, 19, 34, 0.92)';
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#f6f0c4';
+  ctx.strokeStyle = '#9fb0c8';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.strokeStyle = '#c5d3e6';
   ctx.lineWidth = Math.max(1.5, r * 0.32);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -1402,7 +1491,7 @@ function drawVignette(ctx: CanvasRenderingContext2D, vp: Viewport): void {
   const r1 = Math.hypot(w, h) * 0.6;
   const grad = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(1, 'rgba(180,165,135,1)');
+  grad.addColorStop(1, 'rgba(176,188,212,1)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
@@ -1571,7 +1660,7 @@ function drawDamageLabel(
   const size = Math.floor(ts * (anim.big ? 0.42 : 0.32) * pop);
   ctx.save();
   ctx.globalAlpha = Math.max(0, fade);
-  ctx.font = `900 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  ctx.font = `700 ${size}px ${FONT_UI}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   // Black outline so the number reads against any terrain.
@@ -1643,21 +1732,27 @@ function drawDamagePreview(
   bx = Math.max(8, Math.min(bx, vp.width - 8 - w));
   let by = p.y - h - 6;
   if (by < vp.insetTop + 4) by = p.y + ts + 6;
-  ctx.fillStyle = 'rgba(20,20,20,0.92)';
+  ctx.fillStyle = 'rgba(15, 27, 48, 0.96)';
   ctx.fillRect(bx, by, w, h);
-  ctx.strokeStyle = '#ffd84a';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = RULE;
+  ctx.lineWidth = 1;
   ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
-  ctx.fillStyle = '#fff';
-  ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+  // Amber corner ticks, as on every Night Ops panel.
+  ctx.lineWidth = 2;
+  bracket(ctx, bx, by, 7, 7);
+  bracket(ctx, bx + w, by, -7, 7);
+  bracket(ctx, bx, by + h, 7, -7);
+  bracket(ctx, bx + w, by + h, -7, -7);
+  ctx.fillStyle = '#e6edf7';
+  ctx.font = `600 12px ${FONT_UI}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(`Dealt:     ${preview.dealt} HP`, bx + 8, by + 6);
-  ctx.fillStyle = preview.received > 0 ? '#ff8888' : '#bbb';
+  ctx.fillStyle = preview.received > 0 ? '#ff8a80' : '#9fb0c8';
   ctx.fillText(`Counter: ${preview.received} HP`, bx + 8, by + 24);
   if (preview.confirm) {
     // Pinned: say how to fire, since the first click no longer does.
-    ctx.fillStyle = '#ffd84a';
+    ctx.fillStyle = AMBER;
     ctx.fillText('Click again or ↵ to fire', bx + 8, by + 44);
   }
 }
@@ -1705,13 +1800,13 @@ function drawWinnerBanner(
   const h = 72;
   const x = (vp.width - w) / 2;
   const y = (vp.height - h) / 2;
-  ctx.fillStyle = 'rgba(0,0,0,0.78)';
+  ctx.fillStyle = 'rgba(15, 27, 48, 0.94)';
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = PLAYER_COLOURS[state.winner].fill;
   ctx.lineWidth = 3;
   ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillStyle = '#e6edf7';
+  ctx.font = `20px ${FONT_PX}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(`Player ${state.winner + 1} wins!`, x + w / 2, y + h / 2);

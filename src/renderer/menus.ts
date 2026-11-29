@@ -304,7 +304,7 @@ function ensureStyle(): void {
   /* Above the chrome bars (z 10) so an open sheet/popover is never occluded,
      below the winner overlay (90) + replay modal (100). */
   z-index: 15;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
 }
 
 /* Only the menu panel takes clicks; the void around it passes through to the
@@ -344,7 +344,7 @@ function ensureStyle(): void {
   background: var(--panel-2);
   border: 1px solid var(--rule);
   color: var(--ink);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.14em;
@@ -379,7 +379,7 @@ function ensureStyle(): void {
   color: var(--ink);
 }
 .menu-build-funds {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-feature-settings: 'lnum' 'tnum';
   font-size: 13px;
   color: var(--gold);
@@ -430,7 +430,7 @@ function ensureStyle(): void {
 }
 .build-cost {
   grid-area: cost;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-feature-settings: 'lnum' 'tnum';
   color: var(--gold);
   font-size: 13px;

@@ -644,7 +644,10 @@ function createActions(deps: ActionsDeps): Actions {
   endTurn.type = 'button';
   endTurn.className = 'end-turn';
   endTurn.dataset.action = 'end-turn';
-  endTurn.innerHTML = 'End Turn <span class="kbd-ret">↵</span>';
+  // The ring shows the share of units still ready (--ready-frac, set in
+  // update()) — the Night Ops design's End Turn dial.
+  endTurn.innerHTML =
+    '<span class="et-ring" aria-hidden="true"></span>End turn <span class="kbd-ret">↵</span>';
   endTurn.addEventListener('click', () => {
     const state = deps.emitter.getState();
     if (state.winner !== null || deps.capped(state)) return;
@@ -668,6 +671,12 @@ function createActions(deps: ActionsDeps): Actions {
     const remaining = owned.filter((u) => !u.hasActed).length;
     movesV.innerHTML = `<em>${remaining}</em> / ${owned.length}`;
     cluster.dataset.player = String(current);
+    const frac = owned.length === 0 ? 0 : remaining / owned.length;
+    cluster.style.setProperty('--ready-frac', frac.toFixed(3));
+    endTurn.setAttribute(
+      'aria-label',
+      remaining > 0 ? `End turn, ${remaining} ${remaining === 1 ? 'unit' : 'units'} still ready` : 'End turn',
+    );
     // Disable when the match is over (won outright OR adjudicated at the day
     // cap), and also during an AI turn: the click handler is inert then (see
     // its guard), so the button must read as disabled rather than falsely
@@ -978,7 +987,7 @@ function ensureStyle(): void {
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
 }
 
 .chrome-top {
@@ -1063,7 +1072,7 @@ function ensureStyle(): void {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 600;
   font-size: 13px;
   letter-spacing: 0.06em;
@@ -1088,13 +1097,12 @@ function ensureStyle(): void {
   color: var(--ink-faint);
 }
 .meta .name {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 500;
   font-size: 21px;
   line-height: 1;
   letter-spacing: -0.01em;
   color: var(--ink);
-  font-variation-settings: 'SOFT' 60, 'opsz' 32;
 }
 
 .stats {
@@ -1104,13 +1112,12 @@ function ensureStyle(): void {
 }
 .stat { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .stat .v {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-feature-settings: 'lnum' 'tnum';
   font-weight: 500;
   font-size: 24px;
   line-height: 1;
   color: var(--gold);
-  font-variation-settings: 'opsz' 48;
 }
 .stat .v.muted { color: var(--ink-dim); }
 .stat .k {
@@ -1140,17 +1147,16 @@ function ensureStyle(): void {
   color: var(--gold-dim);
 }
 .turn-indicator .turn-n {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 400;
   font-size: 32px;
   line-height: 1;
   color: var(--ink);
   font-feature-settings: 'lnum';
   letter-spacing: -0.02em;
-  font-variation-settings: 'opsz' 144, 'SOFT' 30;
 }
 .turn-indicator .turn-n em {
-  font-style: italic;
+  font-style: normal;
   color: var(--gold);
   font-weight: 500;
 }
@@ -1231,7 +1237,7 @@ function ensureStyle(): void {
   border: 1px solid var(--rule);
   color: var(--ink-dim);
   padding: 8px 13px;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.18em;
@@ -1257,8 +1263,8 @@ function ensureStyle(): void {
   cursor: not-allowed;
 }
 .tool .glyph {
-  font-family: 'Fraunces', serif;
-  font-style: italic;
+  font-family: var(--font-px);
+  font-style: normal;
   color: var(--gold-dim);
   font-size: 14px;
   line-height: 0;
@@ -1279,7 +1285,7 @@ function ensureStyle(): void {
   background: transparent;
   border: 1px solid var(--rule);
   color: var(--ink);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 10px;
   padding: 3px 6px;
   letter-spacing: 0.10em;
@@ -1309,8 +1315,8 @@ function ensureStyle(): void {
   pointer-events: auto;
 }
 .ai-config .ai-label {
-  font-family: 'Fraunces', serif;
-  font-style: italic;
+  font-family: var(--font-px);
+  font-style: normal;
   text-transform: none;
   letter-spacing: 0;
   color: var(--gold-dim);
@@ -1320,7 +1326,7 @@ function ensureStyle(): void {
   background: transparent;
   border: 1px solid var(--rule);
   color: var(--ink);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 10px;
   padding: 3px 8px;
   letter-spacing: 0.12em;
@@ -1351,7 +1357,7 @@ function ensureStyle(): void {
   gap: 3px;
 }
 .turn-meta .moves {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-feature-settings: 'lnum' 'tnum';
   font-size: 20px;
   color: var(--ink);
@@ -1371,7 +1377,7 @@ function ensureStyle(): void {
   color: #fff;
   border: none;
   padding: 0 24px;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-size: 18px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -1380,7 +1386,6 @@ function ensureStyle(): void {
   align-items: center;
   gap: 12px;
   transition: filter 0.1s ease, background 0.2s ease;
-  font-variation-settings: 'opsz' 48, 'SOFT' 40;
   position: relative;
   overflow: hidden;
   pointer-events: auto;
@@ -1405,7 +1410,7 @@ function ensureStyle(): void {
   filter: none;
 }
 .end-turn .kbd-ret {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11px;
   background: rgba(0,0,0,0.28);
   padding: 3px 7px;
@@ -1423,7 +1428,7 @@ function ensureStyle(): void {
   display: grid;
   place-items: center;
   pointer-events: auto;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
 }
 .replay-dialog {
   background: var(--panel);
@@ -1442,17 +1447,16 @@ function ensureStyle(): void {
 }
 .replay-header h2 {
   margin: 0;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 500;
   font-size: 22px;
   color: var(--ink);
-  font-variation-settings: 'opsz' 48;
 }
 .replay-file { font-family: inherit; color: var(--ink-dim); font-size: 11px; }
 .replay-textarea {
   min-height: 100px;
   resize: vertical;
-  font: 11px 'IBM Plex Mono', monospace;
+  font: 11px var(--font-ui);
   background: var(--bg);
   color: var(--ink);
   border: 1px solid var(--rule);
@@ -1527,16 +1531,15 @@ function ensureStyle(): void {
   letter-spacing: 0.32em;
   text-transform: uppercase;
   color: var(--gold-dim);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
 }
 .winner-title {
   margin: 0;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 500;
   font-size: 32px;
   line-height: 1.1;
   color: var(--ink);
-  font-variation-settings: 'opsz' 144, 'SOFT' 30;
 }
 /* Adjudicated draw: no side to accent, so the dialog takes the neutral gold
    rule rather than sitting borderless. An adjudicated WIN keeps its player
@@ -1547,7 +1550,7 @@ function ensureStyle(): void {
 .winner-overlay[data-player="0"] .winner-title { color: var(--p1); }
 .winner-overlay[data-player="1"] .winner-title { color: var(--p2); }
 .winner-subtitle {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11.5px;
   color: var(--ink-dim);
   letter-spacing: 0.06em;
@@ -1572,7 +1575,7 @@ function ensureStyle(): void {
   background: var(--panel);
   border: 1px solid var(--gold-dim);
   color: var(--ink);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.2em;

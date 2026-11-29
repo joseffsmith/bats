@@ -183,7 +183,7 @@ function ensureStyle(): void {
   /* Below the tray (15) — they never overlap, but the tray's tools sheet may
      rise past the top of the tray and should win. */
   z-index: 12;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
 }
 
 .mhud {
@@ -255,8 +255,8 @@ function ensureStyle(): void {
   flex: none;
 }
 .mhud-day {
-  font-family: 'Fraunces', serif;
-  font-style: italic;
+  font-family: var(--font-px);
+  font-style: normal;
   font-feature-settings: 'lnum' 'tnum';
   font-size: 15px;
   color: var(--gold);

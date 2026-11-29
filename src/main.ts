@@ -47,6 +47,7 @@ import { createChrome } from './renderer/chrome';
 import { stalemateReached } from './renderer/adjudication';
 import { createHandoff } from './renderer/handoff';
 import { createTurnBanner } from './renderer/turn-banner';
+import { installTheme } from './renderer/theme';
 import { runEditor } from './renderer/editor';
 import { installDebugHook } from './renderer/debug-hook';
 import campaignJson from './data/campaign.json';
@@ -420,6 +421,8 @@ async function main(): Promise<void> {
   // (`renderer.setBoardInsets`, which forwards the band to the camera), so the
   // board reserves exactly the space its shell occupies either way.
   const appRoot = document.getElementById('app') ?? document.body;
+  // Night Ops component looks (src/renderer/theme.ts) over both shells.
+  installTheme();
   // Held so the campaign runtime below can drive the tray's objective / hint /
   // panel extension points on mobile. Null on desktop.
   let tray: Tray | null = null;

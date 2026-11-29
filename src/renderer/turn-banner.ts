@@ -183,7 +183,7 @@ function ensureStyle(): void {
   border: 1px solid var(--rule-strong, #4a4038);
   border-radius: 12px;
   box-shadow: 0 14px 40px -14px rgba(0, 0, 0, 0.85);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
   color: var(--ink, #f2ead8);
   opacity: 0;
 }
@@ -235,7 +235,7 @@ function ensureStyle(): void {
   background: rgba(22, 15, 20, 0.92);
   border: 1px solid var(--gold-dim, #a5843f);
   color: var(--gold, #e2b866);
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-feature-settings: 'lnum' 'tnum';
   font-size: 13px;
   font-weight: 600;

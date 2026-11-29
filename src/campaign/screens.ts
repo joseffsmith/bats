@@ -568,7 +568,7 @@ function ensureStyle(): void {
   display: grid;
   place-items: center;
   pointer-events: auto;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
   overflow-y: auto;
 }
 .camp-screen {
@@ -609,7 +609,7 @@ function ensureStyle(): void {
   flex-direction: column;
   gap: 12px;
   text-align: center;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-ui);
   color: var(--ink);
 }
 .camp-card[data-camp-mode="desktop"] {
@@ -635,13 +635,12 @@ function ensureStyle(): void {
 }
 .camp-title {
   margin: 0;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-weight: 500;
   line-height: 1.08;
   color: var(--ink);
-  font-variation-settings: 'opsz' 144, 'SOFT' 30;
 }
-.camp-title-italic { font-style: italic; }
+.camp-title-italic { font-style: normal; }
 .camp-card[data-camp-mode="desktop"] .camp-title { font-size: 34px; }
 .camp-card[data-camp-mode="mobile"] .camp-title { font-size: 25px; }
 
@@ -669,7 +668,7 @@ function ensureStyle(): void {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--ink-dim);
-  font-style: italic;
+  font-style: normal;
 }
 
 /* ── Objective block (intro) ── */
@@ -690,7 +689,7 @@ function ensureStyle(): void {
   color: var(--gold-dim);
 }
 .camp-obj-text {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-size: 15px;
   line-height: 1.35;
   color: var(--ink);
@@ -777,7 +776,7 @@ function ensureStyle(): void {
   padding: 0 22px;
   border-radius: 10px;
   cursor: pointer;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -815,7 +814,7 @@ function ensureStyle(): void {
   border: 1px solid var(--rule);
   border-left: 3px solid var(--gold-dim);
   border-radius: 10px;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   color: var(--ink);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -828,7 +827,7 @@ function ensureStyle(): void {
 }
 .camp-row[data-completed="true"] { border-left-color: var(--gold); }
 .camp-row-n {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-px);
   font-size: 22px;
   font-feature-settings: 'lnum' 'tnum';
   color: var(--gold-dim);
@@ -891,7 +890,7 @@ function ensureStyle(): void {
   color: var(--ink);
   padding: 9px 18px;
   box-shadow: 0 12px 30px -12px rgba(0,0,0,0.75);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
 }
 .camp-objective-pill {
   /* Clears the desktop chrome's top band (player panels + turn indicator). */
