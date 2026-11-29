@@ -1,29 +1,49 @@
-// Transport — a small naval troop launch (movementClass: sea, ferries one foot
-// unit; see units.json). Read against the LANDER, the other ferry: the lander
-// is a long, low, near-empty barge with its wheelhouse at the stern, while the
-// transport is a stubby launch dominated by a tall CENTRED troop cabin with a
-// lit window facing the bow (right). Team-colour hull low in the water with a
-// foam wake (Q) at the waterline so it reads as a boat at a glance — it was
-// previously drawn as a copter, which promised flight the unit doesn't have.
-// Light top-left: cabin roof (D/C), hull shadow (A).
+// Transport — Troop boat (carries one foot unit): three helmets in the open well, wheelhouse aft.
+//
+// 40×40, facing right, body only — the bake adds the dark outline and light rim
+// (outline.ts). Team cells 1–6 run dark→bright; x/w are the ground shadow / wake.
 
 import type { PixelGrid } from '../types';
 
 export const transport: PixelGrid = [
-  '................',
-  '................',
-  '................',
-  '.....KKKKK......',
-  '.....KDDCK......',
-  '.....KCBLK......',
-  '.....KBBLK......',
-  '..KKKKBBBKKKK...',
-  '.KDCCBBBBBBBCK..',
-  '.KCBBBBBBBBBBAK.',
-  '.KABBBBBBBBBAAK.',
-  '..KKAAAAAAAAKK..',
-  '..QQ..QQQ..QQ...',
-  '................',
-  '................',
-  '................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '......FeWW..............................',
+  '......FeW...............................',
+  '......FF................................',
+  '......FF................................',
+  '......FF................................',
+  '.....54444..............................',
+  '....555444..............................',
+  '....5JJJJ33.............................',
+  '....5FFNN33.............................',
+  '....5444433.............................',
+  '....4444333.............................',
+  '....4443333.............................',
+  '....4443334665456544655456666...........',
+  '....643334623333333323333266666655......',
+  '....6666666233322333233322555555555555..',
+  '....6666666223222232223222555555ee5543w.',
+  '....6666666444444444444444555555ee433ww.',
+  '....666555555555555555555555555533333.w.',
+  '....33333333333333333333333333333333..w.',
+  '....22222222222222222222222222222222.ww.',
+  '....2222222222222222222222222222222.....',
+  '....22222222222222222222222222222.......',
+  '.....222222222222222222222222222........',
+  '..wwww111111111111111111111111........w.',
+  '.wwwwwwwwwwww......wwwwwwwwwwwwww...www.',
+  '.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+  '.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+  '......wwwwwwwwwwwwwwwwwwwwwwwwwwww......',
+  '........................................',
+  '........................................',
+  '........................................',
 ];

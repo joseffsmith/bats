@@ -1,7 +1,7 @@
-// Pure-data guards for the hand-authored terrain tiles (Phase 3B). No canvas —
-// runs in the node env, mirroring pixel-art.test.ts. The bars:
+// Pure-data guards for the terrain tiles. No canvas — runs in the node env,
+// mirroring pixel-art.test.ts. The bars:
 //
-//   • structural — 16×16, only known terrain chars (dimension + palette closure);
+//   • structural — GRID_SIZE², only known terrain chars (dimension + palette closure);
 //   • full-bleed — every cell opaque (zero '.' pixels), so tiles butt edge to
 //     edge with no gutter;
 //   • seam-safe — the outer ring of every tile is a single uniform char, so a
@@ -19,10 +19,11 @@ import {
   distinctChars,
   teamPixelRatio,
 } from '../src/renderer/assets/pixel-art/validate';
+import { GRID_SIZE } from '../src/renderer/assets/pixel-art/types';
 import type { TerrainType } from '../src/engine/core/types';
 
 const TYPES = Object.keys(TERRAIN_GRIDS) as TerrainType[];
-const N = 16;
+const N = GRID_SIZE;
 
 /** The four-edge border chars of a grid (top row, bottom row, both columns). */
 function borderChars(grid: string[]): Set<string> {
@@ -43,7 +44,7 @@ describe('terrain-art: structure', () => {
     expect(TYPES).toHaveLength(8);
   });
 
-  it.each(TYPES)('%s is a valid 16×16 grid of known terrain chars', (type) => {
+  it.each(TYPES)(`%s is a valid ${N}×${N} grid of known terrain chars`, (type) => {
     expect(validateGridWith(type, TERRAIN_GRIDS[type], isKnownTerrainChar)).toEqual([]);
   });
 

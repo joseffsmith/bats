@@ -1,25 +1,49 @@
-// Cruiser — a mid hull with a single boxy bridge tower and one gunmetal missile
-// block set behind it, plus a thin radar mast. Shorter than the battleship and
-// with just one superstructure lump (no turret spine), which is the separating
-// read. Team-colour hull, foam at the waterline. Naval hull spans wide.
+// Cruiser — Lean warship: forward turret, missile box aft, stepped bridge and radar mast.
+//
+// 40×40, facing right, body only — the bake adds the dark outline and light rim
+// (outline.ts). Team cells 1–6 run dark→bright; x/w are the ground shadow / wake.
 
 import type { PixelGrid } from '../types';
 
 export const cruiser: PixelGrid = [
-  '................',
-  '................',
-  '......K.........',
-  '......K..KK.....',
-  '....KKKKKEEEK...',
-  '...KHHHHKEEEK...',
-  '..KBBBBBBBBBBK..',
-  '.KCBBBBBBBBBBBCK',
-  '.KAAABBBBBBBAAK.',
-  '..KKKKKKKKKKKK..',
-  '.QQQ.QQQ.QQQ.QQ.',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
+  '........................................',
+  '........................................',
+  '................FF......................',
+  '................FF......................',
+  '.............GGGGGGGG...................',
+  '................FF......................',
+  '................FF......................',
+  '................FF......................',
+  '................FF......................',
+  '...............5334.....................',
+  '..............554444....................',
+  '..............5JJJJ3....................',
+  '..............443333....................',
+  '..............444333....................',
+  '............5554444444..................',
+  '............5555444444..................',
+  '............5554444444..................',
+  '............5544444443..................',
+  '.....HHGG...5444444433..................',
+  '....HGGGGG..4444444333...............F..',
+  '....HGGGGG..4444443333...........FFFFF..',
+  '..66GGGGGG66444443333366655543FFFF......',
+  '..66GGGGGG6644443333336655444345555.....',
+  '..66GGGGGG66544333333566544433455555555.',
+  '..666666666666666665555555433455555554w.',
+  '..666666666655555555555555555555554333w.',
+  '..66655555555555555555555555555543333.w.',
+  '..3333333333333333333333333333333333..w.',
+  '..222222222222222222222222222222222..ww.',
+  '..2222EE222EE222EE222EE222EE222222......',
+  '..222222222222222222222222222222........',
+  '...2222222222222222222222222222.........',
+  '..wwwwwwww............wwwwwwww........w.',
+  '.wwwwwwwwwwww......wwwwwwwwwwwwww...www.',
+  '.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+  '.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+  '......wwwwwwwwwwwwwwwwwwwwwwwwwwww......',
+  '........................................',
+  '........................................',
+  '........................................',
 ];

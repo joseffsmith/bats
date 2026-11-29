@@ -1,27 +1,48 @@
-// Factory — an industrial plant: a hangar with a slatted roll-up bay door and a
-// tall capped chimney on the east side. Ownership is a bold team livery band
-// across the hangar front plus a team stripe near the chimney top; the neutral
-// bake resolves those A/B/C/D cells through the steel NEUTRAL_RAMP. The chimney
-// + roll door read as "industrial" and separate it from city (towers) and hq
-// (flag).
+// Factory — Sawtooth-roofed works: team-coloured roof teeth (team cells 1–6), roller door, smoking chimney.
+//
+// 40×40, full-bleed, uniform 1px border so identical tiles seam invisibly.
 
 import type { PixelGrid } from '../types';
 
 export const factory: PixelGrid = [
-  'gggggggggggggggg',
-  'gPPPPPPPPPPPPPqg',
-  'gPpppppppppxxxqg',
-  'gPpppppppppPpqqg',
-  'gPpppppppppKAAqg',
-  'gPpppppppppAAKqg',
-  'gPpppppppppPpqqg',
-  'gPxxxxxxxxpPpqqg',
-  'gPKBBBBBBKpPpqqg',
-  'gPyyyyyyyypPpqqg',
-  'gPyxxxxyuypPpqqg',
-  'gPyqqqqyyypPpqqg',
-  'gPyxxxxyuypPpqqg',
-  'gPqqqqqqqqpPpqqg',
-  'gqqqqqqqqqqqqqqg',
-  'gggggggggggggggg',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiUUqYYihh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhUUUUYYhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhiiihhUUUUhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhijjjhKmYYmhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhggghKyyyKhhhhh',
+  'hhhhhiiihhhhhhhhhhhhhhhhhhhhhhKyyyKhhhhh',
+  'hhhhijjjihhhhhhhhhhhhhhhhhhhhhKyyyKhhhhh',
+  'hhhhhgggihhhhhhhhhhhhhhhhhhhhhKXXXKhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhKoooKhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhKyyyKhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhKyyyKhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhKyyyKhhhhh',
+  'hhtghhhhhhthhhhhhhtghhhhhhtghhKXXXKhhhhh',
+  'hhKmahhhhhXKahhhhhXKahhhhhXKahKoooKhhhhh',
+  'hhK6oXghhho5mXghhho5mXghhh35mXKyyyKhhhhh',
+  'hhK665mthho664Xthh3554Kthh3554KmyyKhhhhh',
+  'hhK66665Xa355553Ka355553Ka355553XRKhhhhh',
+  'hhK444443K2333332K2333332K2333332KKhhhhh',
+  'hhK333333333333333333333333333333KKhhhhh',
+  'hhKooooooooooooooooooooooooooooooKKhhhhh',
+  'hhKYYYYYYYYYYYYYYYYYYYYYYYYYYyyyyKKhhhhh',
+  'hhKYVVVVYYYYYYYYYYYYYYYYVVVYYyyyyKhhhhhh',
+  'hhKYVVVVYYYYYYYYYYYYYYYYVVVYYyyyyKihhhhh',
+  'hhKYYVVYYYYYYYYYYYYYYYYYVVVYYyyyyKjhhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKghhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYKKKKKKKKKKKKYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYKKKKKKKKKKKKYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYKKKKKKKKKKKKYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYKKKKKKKKKKKKYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKhhhhhh',
+  'hhKYYYYYYYXXXXXXXXXXXXYYYYYYYyyyyKhhhhhh',
+  'hhKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKaaaghh',
+  'hhhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaah',
+  'hhhhgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaghh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
 ];

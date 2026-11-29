@@ -1,14 +1,15 @@
-// Unit sprite cache — bakes the hand-authored pixel-art grids into per-team,
-// per-variant 16×16 canvases at startup.
+// Unit sprite cache — bakes the pixel-art grids into per-team, per-variant
+// GRID_SIZE×GRID_SIZE (40×40) canvases at startup.
 //
 // The art lives as char-grids under `assets/pixel-art/` (see that dir's
-// palette.ts / units / validate.ts). This module is the rasteriser: for every
-// (type, owner, variant) it resolves each grid char to RGBA — the team cells
-// (A/B/C/D) through the owner's ramp, everything else through the fixed palette
-// — and paints a tiny canvas via ImageData. `canvas.ts` `drawImage`s that 16×16
-// source scaled to the tile (imageSmoothing already off globally, so it stays
-// crisp). Owner 1 is the same grid mirrored horizontally; 'damaged' dims the
-// body + steel and stamps a shared soot decal.
+// palette.ts / units / outline.ts / validate.ts). This module is the rasteriser:
+// for every (type, owner, variant) it mirrors the grid for owner 1, wraps the
+// body in its dark outline + light rim (outline.ts), then resolves each char to
+// RGBA — team cells (1–6) through the owner's ramp, everything else through the
+// fixed palette, including the semi-transparent ground shadow / wake — and
+// paints a canvas via ImageData. `canvas.ts` `drawImage`s that source scaled to
+// the tile (imageSmoothing off, so it stays crisp). 'damaged' dims the body's
+// team + steel cells and stamps a shared soot decal on the body only.
 //
 // No external PNGs anymore — the sprites are generated in-repo, so there's
 // nothing to await. `canvas.ts` keeps the identical `get(type, owner, variant)`
@@ -22,11 +23,13 @@ import type { PlayerId, UnitType } from '../engine/core/types';
 import { PLAYER_COLOURS } from './canvas-palette';
 import { UNIT_GRIDS } from './assets/pixel-art/units/index';
 import { SOOT_DECAL } from './assets/pixel-art/soot';
+import { mirrorGrid, withOutline } from './assets/pixel-art/outline';
 import {
   FIXED_PALETTE,
   TEAM_CHARS,
   TRANSPARENT,
   hexToRgba,
+  isBodyChar,
   type Rgba,
 } from './assets/pixel-art/palette';
 import { GRID_SIZE, type PixelGrid } from './assets/pixel-art/types';
@@ -49,9 +52,9 @@ const UNIT_TYPES: ReadonlyArray<UnitType> = Object.keys(UNIT_GRIDS) as UnitType[
 const PLAYERS: ReadonlyArray<PlayerId> = [0, 1];
 const VARIANTS: ReadonlyArray<SpriteVariant> = ['clean', 'damaged'];
 
-// Chars whose colour dims on the 'damaged' variant: the team ramp (A–D) plus
-// the steel stops. Outline, tracks/wood, glass, gold and soot keep their value
-// so the beaten-up unit reads as "same shape, darker + scorched", not repainted.
+// Chars whose colour dims on the 'damaged' variant: the team ramp (1–6) plus
+// the steel stops. Outline, rim, tracks, glass, gold and the under-layer keep
+// their value so the beaten-up unit reads as "same shape, darker + scorched".
 const DIMMED_ON_DAMAGE: ReadonlySet<string> = new Set([...TEAM_CHARS, 'E', 'F', 'G', 'H', 'I']);
 const DAMAGE_DIM = 0.35; // multiply RGB by (1 - this)
 const SOOT_ALPHA = 0.7; // decal blend strength over an opaque body pixel
@@ -96,9 +99,9 @@ function makeStubHost(): CanvasImageSource {
   return { width: 1, height: 1 } as unknown as CanvasImageSource;
 }
 
-function darken([r, g, b]: Rgba, f: number): Rgba {
+function darken([r, g, b, a]: Rgba, f: number): Rgba {
   const k = 1 - f;
-  return [Math.round(r * k), Math.round(g * k), Math.round(b * k), 255];
+  return [Math.round(r * k), Math.round(g * k), Math.round(b * k), a];
 }
 
 /** Alpha-composite `over` onto `base` at strength `a` (both opaque RGB). */
@@ -128,7 +131,7 @@ function resolveColour(ch: string, ramp: readonly Rgba[], damaged: boolean): Rgb
   return damaged && DIMMED_ON_DAMAGE.has(ch) ? darken(rgba, DAMAGE_DIM) : rgba;
 }
 
-/** Bake one sprite onto a fresh 16×16 canvas. Returns null if no 2d context. */
+/** Bake one sprite onto a fresh GRID_SIZE canvas. Returns null if no 2d context. */
 function bakeSprite(
   grid: PixelGrid,
   ramp: readonly Rgba[],
@@ -140,14 +143,17 @@ function bakeSprite(
   const { canvas, ctx } = made;
   const img = ctx.createImageData(GRID_SIZE, GRID_SIZE);
   const data = img.data;
+  // Mirror first so the outline/rim and the soot decal stay in screen space.
+  const body = mirror ? mirrorGrid(grid) : grid;
+  const full = withOutline(body);
   for (let y = 0; y < GRID_SIZE; y++) {
-    const row = grid[y] ?? '';
+    const row = full[y] ?? '';
+    const bodyRow = body[y] ?? '';
     for (let x = 0; x < GRID_SIZE; x++) {
-      // Mirror by reading the opposite source column; the destination (x,y) —
-      // and thus the soot decal — stays in screen space.
-      const sx = mirror ? GRID_SIZE - 1 - x : x;
-      let rgba = resolveColour(row[sx] ?? TRANSPARENT, ramp, damaged);
-      if (rgba && damaged) {
+      const ch = row[x] ?? TRANSPARENT;
+      const onBody = isBodyChar(bodyRow[x] ?? TRANSPARENT);
+      let rgba = resolveColour(ch, ramp, damaged && onBody);
+      if (rgba && damaged && onBody) {
         const decalCh = SOOT_DECAL[y]?.[x] ?? TRANSPARENT;
         if (decalCh !== TRANSPARENT) {
           const soot = hexToRgba(FIXED_PALETTE[decalCh] ?? '#000000');
@@ -162,7 +168,7 @@ function bakeSprite(
       data[i] = rgba[0];
       data[i + 1] = rgba[1];
       data[i + 2] = rgba[2];
-      data[i + 3] = 255;
+      data[i + 3] = rgba[3];
     }
   }
   ctx.putImageData(img, 0, 0);

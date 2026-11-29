@@ -1,26 +1,49 @@
-// Recon — a light wheeled scout: raised cab with a teal windscreen, long hood, a
-// whip antenna standing off the back, and two exposed road wheels. No turret
-// (that's what separates it from tank at a glance) and it rides taller/lighter
-// than the tracked vehicles. Light top-left: cab roof + hood catch (D/C), shadow
-// (A) down the right flank.
+// Recon — Six-wheeled armoured car: small gun turret, antenna, headlight.
+//
+// 40×40, facing right, body only — the bake adds the dark outline and light rim
+// (outline.ts). Team cells 1–6 run dark→bright; x/w are the ground shadow / wake.
 
 import type { PixelGrid } from '../types';
 
 export const recon: PixelGrid = [
-  '................',
-  '...........K....',
-  '...........K....',
-  '....KKKKKK.K....',
-  '...KDCCCLKKK....',
-  '..KCCBBBBBBBK...',
-  '..KKKKKKKKKKK...',
-  '..KCBBBBBBBAK...',
-  '..KBBBBBBBBAK...',
-  '..KKKKKKKKKKK...',
-  '...KMMK.KMMK....',
-  '..KMHHMKMHHMK...',
-  '..KMHHMKMHHMK...',
-  '...KMMK.KMMK....',
-  '................',
-  '................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........We..............................',
+  '.........F..............................',
+  '..........F.............................',
+  '..........F.............................',
+  '...........F............................',
+  '...........F...555544...................',
+  '............F5666664444..EEEEEEE........',
+  '............F566666442EEEEEEEEE.........',
+  '............444555444222E...............',
+  '...........6544444433335666.............',
+  '.........66665444433335666665...........',
+  '.........666666543344566555555..........',
+  '........6666666666665555555555..........',
+  '........66666665555555555555555.........',
+  '........66655555555555555555555.........',
+  '.......45555444444444444444444443.......',
+  '......33333333333333333333333333J3......',
+  '.....333333333333333333333333333JJN3....',
+  '....33333333333333333333333333333JJJ3...',
+  '...3333333333333333333333333333332EJ2...',
+  '...22222222222222222222222222222223e3...',
+  '...2222222222222222222222222222222eee...',
+  '...22222222222222222222222222222223e3...',
+  '...2222222222222222222222222222222222...',
+  '....1112FF211111112FF211111112FF2111....',
+  '.....MEGFFGMM...MEGFFGMM...MEGFFGMM.....',
+  '.....MEGFFGMM...MEGFFGMM...MEGFFGMM.....',
+  '.....MMFGGNMM...MMFGGNMM...MMFGGNMM.....',
+  '......MMMMMM....xMMMMMMx....MMMMMM......',
+  '......xMMMMxxxxxxxMMMMxxxxxxxMMMMx......',
+  '...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...',
+  '...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...',
+  '......xxxxxxxxxxxxxxxxxxxxxxxxxxxx......',
+  '................xxxxxxxx................',
+  '........................................',
+  '........................................',
 ];

@@ -1,9 +1,9 @@
-// Terrain rendering — hand-authored 16×16 pixel-art tiles (Phase 3B), baked at
-// startup, with the older procedural painters kept as a no-canvas fallback.
+// Terrain rendering — 40×40 pixel-art tiles, baked at startup, with the older
+// procedural painters kept as a no-canvas fallback.
 //
 // The primary path bakes each terrain's char-grid (assets/pixel-art/terrain/*)
-// into a full-bleed 16×16 tile that `drawTerrain` blits scaled to the cell with
-// imageSmoothing off (crisp on the 16→48/64 upscale). Full-bleed means every
+// into a full-bleed GRID_SIZE tile that `drawTerrain` blits scaled to the cell
+// with imageSmoothing off (crisp on the upscale). Full-bleed means every
 // pixel is opaque and tiles butt edge-to-edge — no gutter crop, no plain
 // underlay. Capturable tiles (city/HQ/factory) bake three ways: neutral (steel
 // greys) and per-owner (team ramp on the roof/banner/pad), so ownership is
@@ -104,10 +104,10 @@ export type TerrainCache = {
 
 // ── Bake pipeline ─────────────────────────────────────────────────────────
 //
-// Resolve each terrain grid char to RGBA — the team cells (A/B/C/D) through a
-// 4-stop ramp (the owner's for owned tiles, steel greys for neutral), everything
-// else through TERRAIN_PALETTE — and paint a 16×16 canvas via ImageData, mirror
-// of the unit bake in sprites.ts.
+// Resolve each terrain grid char to RGBA — the team cells (1–6) through a
+// 6-stop ramp (the owner's for owned tiles, steel greys for neutral), everything
+// else through TERRAIN_PALETTE — and paint a GRID_SIZE canvas via ImageData,
+// mirror of the unit bake in sprites.ts.
 
 type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
 type AnyCtx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -140,7 +140,7 @@ function resolveTerrainColour(ch: string, ramp: readonly Rgba[]): Rgba {
   return hex ? hexToRgba(hex) : [0, 0, 0, 255]; // unknown — validators reject
 }
 
-/** Bake one terrain grid onto a fresh 16×16 canvas (fully opaque). */
+/** Bake one terrain grid onto a fresh GRID_SIZE canvas (fully opaque). */
 function bakeTerrain(grid: readonly string[], ramp: readonly Rgba[]): AnyCanvas | null {
   const made = makeTileCanvas();
   if (!made) return null;
@@ -208,7 +208,7 @@ export function drawTerrain(
   cache?: TerrainCache,
 ): void {
   const map = state.map;
-  // Preserve the pixel-art look across the 16→tile upscale (nearest-neighbour).
+  // Preserve the pixel-art look across the grid→tile upscale (nearest-neighbour).
   const prevSmoothing = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   for (let y = 0; y < map.length; y++) {
@@ -222,7 +222,7 @@ export function drawTerrain(
 
       const sheet = cache ? cache.get(tile.terrain, tile.owner) : undefined;
       if (sheet) {
-        // Baked path: full-bleed blit of the 16×16 tile scaled to the cell.
+        // Baked path: full-bleed blit of the baked tile scaled to the cell.
         // Ownership is baked into the tile (team roof/banner/pad on capturables),
         // so no plain underlay and no LED overlay are needed here.
         ctx.drawImage(sheet, px, py, ts, ts);

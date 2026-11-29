@@ -1,27 +1,48 @@
-// City — a civic cluster: three window-gridded towers on a concrete pad, with a
-// grass ring so it seams against plain. Ownership is a bold two-row team roof
-// cap (C light over B base) on every tower — reads as a coloured roof at 24px.
-// The neutral bake resolves those A/B/C/D cells through the steel NEUTRAL_RAMP,
-// so an unowned city reads as grey-capped rather than a third faction colour.
-// Distinguished from hq/factory by the multiple lit-window facades.
+// City — Two buildings with team-coloured roofs (team cells 1–6) and lit windows.
+//
+// 40×40, full-bleed, uniform 1px border so identical tiles seam invisibly.
 
 import type { PixelGrid } from '../types';
 
 export const city: PixelGrid = [
-  'gggggggggggggggg',
-  'gPPPPPPPPPPPPPqg',
-  'gPppppppppppppqg',
-  'gPppppppppppppqg',
-  'gPpppppKCCKpppqg',
-  'gPpppppBBBBpppqg',
-  'gPKCCKpLyyqpppqg',
-  'gPBBBBpLyuqpppqg',
-  'gPLyyqpLyyqpKCKg',
-  'gPLuyqpLyuqpBBBg',
-  'gPLyyqpLyyqpLyqg',
-  'gPLzyqpLyuqpLzqg',
-  'gPLyyqpLxxqpLyqg',
-  'gPLyyqpLyyqpLyqg',
-  'gqqqqqqqqqqqqqqg',
-  'gggggggggggggggg',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhiiihhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhijjjhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhggghhhhhhhhhhh',
+  'hhhhhiiihhhhhhhhhhhgggggggggggggggggghhh',
+  'hhhhijjjihhhhhhhhhhmoooooooooooooo43mhhh',
+  'hhhhhgggihhhhhhhhhho66666666666655554hhh',
+  'hhhhhhhhhhhhhhhhhhho66666665555555554hhh',
+  'hhhhhhhhhhhhhhhhhhh322222222222222223hhh',
+  'hhhhhhhhhhhhhhhhhhhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhhhhhhhhhhhhhhhhhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhhhhhhhhhhhhhhhhhXYyppYyppYppyyyyyXhhh',
+  'hhhhhhhhhhhhhhhhhhhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhhhhhhhhhhhhhhhhhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhggggggggggggggghXYyppYyppYppyyyyyXhhh',
+  'hhhmoooooooooooo3mhXYYYYYYYYYYYYyyyyXhhh',
+  'hhho66666666655554hXYYYYYYYYYYYYyyyyXhhh',
+  'hhho66666555555554hXYVVVYVVVYVVVyyyyXhhh',
+  'hhh322222222222223hXYVVVYVVVYVVVyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXhXYVVVYVVVYVVVyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhXYyppYYVVYYyyyXhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhXYpXXYVVVYYyyyXhXYyppYyppYppyyyyyXhhh',
+  'hhhXYpXXYVVVYYyyyXhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhXYyppYYVVYYyyyXhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXhXYyppYyppYppyyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhXYVVVYpXXYYyyyXhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhXYVVVYpXXYYyyyXhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhXYVVVYpXXYYyyyXhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXhXYpXXYpXXYXXpyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXhXYYYYYYYYYYYYyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXgXYYYYYYYYYYYYyyyyXhhh',
+  'hhhXYYYYYYYYYYyyyXaXYYYYYYYYYYYYyyyyXhhh',
+  'hhhtXXXXXXXXXXXXXtatXXXXXXXXXXXXXXXXtagh',
+  'hhhhhgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagh',
+  'hhhhhhhgggaaaaaaaaaaaaaaaaaaaaaaaaggghhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
 ];

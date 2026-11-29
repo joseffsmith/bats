@@ -1,28 +1,49 @@
-// Attack copter — a SLIM gunship, read against the boxy transport: a compact
-// team-colour body under the main rotor bar, a thin tail BOOM reaching left to a
-// small vertical tail rotor, a teal canopy at the nose, and a gunmetal chin gun
-// stub jutting down-forward (the "this shoots" tell). Skids beneath. The boom is
-// 2px (lit team top, outline underside) so the left half of the silhouette stays
-// narrow and pointy — nothing like the transport's slab. Light top-left: body
-// crown (D/C), belly shadow (A).
+// Copter — Bubble-canopy helicopter: tail boom and fin, rotor, skids. Hovers over a ground shadow.
+//
+// 40×40, facing right, body only — the bake adds the dark outline and light rim
+// (outline.ts). Team cells 1–6 run dark→bright; x/w are the ground shadow / wake.
 
 import type { PixelGrid } from '../types';
 
 export const copter: PixelGrid = [
-  '................',
-  '....RRRRRRRRR...',
-  '.........KK.....',
-  '........KKKKK...',
-  '.R.....KDCCBLK..',
-  '.RCBBBBBBBBBBLK.',
-  '.RKKKKKKKABBBKE.',
-  '........KKBBKEE.',
-  '.......K...K....',
-  '......KKKKKKK...',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '........................................',
+  '............FF..........................',
+  '.............FFF........................',
+  '...5...........FFF......................',
+  '.5544............FFEEEE.................',
+  '.5FFFFFFFFFFFFFFFFFEEEEE................',
+  '.5GG43....FFFFFFFFFEEENFFFFFFFFFFFFFFF..',
+  '.5GG43..........666GFFFFF3.......FFFFF..',
+  '.4GG43.......6666666GG653334............',
+  '.44G33.....666666666666665FFGLL.........',
+  '.44G333....6666666666666IlIHFLLL........',
+  '.443333333.6666666666666lQQQQLLLL.......',
+  '.4433333335556666666666HLlIILLLLLG......',
+  '...33333335555555555554HLLLLLLLLGG......',
+  '......22235554444444444LLLLLLLGGGG......',
+  '........235444444444444HLLLLLGGGGG......',
+  '.........344444444444444LLLLGGGGF.......',
+  '..........444444444444435LLGGGGF........',
+  '...........444444444443334GGGGF.........',
+  '...........44444444433333333333.........',
+  '.............4444443333333333...........',
+  '..............43333333333333............',
+  '...............F3333333333F.............',
+  '..............FF..........FF............',
+  '..............FF..........FF.....F......',
+  '..............FF..........FF...FFF......',
+  '........FFFFFFFFFFFFFFFFFFFFFFFFF.......',
+  '..............F............F............',
+  '........................................',
+  '........................................',
+  '..................xxxxxx................',
+  '...........xxxxxxxxxxxxxxxxxxxx.........',
+  '..........xxxxxxxxxxxxxxxxxxxxxx........',
+  '...........xxxxxxxxxxxxxxxxxxxx.........',
+  '..................xxxxxx................',
 ];

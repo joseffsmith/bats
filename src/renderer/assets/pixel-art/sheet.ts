@@ -16,6 +16,7 @@ import { createSpriteCache, type SpriteVariant } from '../../sprites';
 import { createTerrainCache } from '../../terrain';
 import { UNIT_GRIDS } from './units/index';
 import { TERRAIN_GRIDS } from './terrain/index';
+import { GRID_SIZE } from './types';
 
 const TYPES = Object.keys(UNIT_GRIDS) as UnitType[];
 const TERRAIN_TYPES = Object.keys(TERRAIN_GRIDS) as TerrainType[];
@@ -33,11 +34,11 @@ const SEA = '#2a4a6b';
 
 const PAD = 22;
 const LABEL_W = 92;
-const S6 = 96; // 6× (16 → 96)
-const S3 = 48; // 3×
-const GROUP_W = S6 + 8 + S3; // one owner/variant cell: 6× beside 3×
+const S_BIG = GRID_SIZE * 2; // 2× (40 → 80)
+const S_SMALL = GRID_SIZE; // 1×
+const GROUP_W = S_BIG + 8 + S_SMALL; // one owner/variant cell: 2× beside 1×
 const GROUP_GAP = 20;
-const ROW_H = S6 + 26;
+const ROW_H = S_BIG + 26;
 const HEADER_H = 92;
 
 // 4 combos across a row: p0 clean, p0 damaged, p1 clean, p1 damaged.
@@ -49,21 +50,28 @@ const COMBOS: Array<{ owner: PlayerId; variant: SpriteVariant; label: string }> 
 ];
 
 const GRID_W = PAD + LABEL_W + COMBOS.length * GROUP_W + (COMBOS.length - 1) * GROUP_GAP + PAD;
-const STRIP_H = 24 * 2 + 90; // two bg bands + labels
+// Silhouette strip: two bands (grass, sea), each a p0 row over a p1 row at 1×.
+const STRIP_CELL = GRID_SIZE + 4;
+const STRIP_BAND_H = STRIP_CELL * 2 + 8;
+const STRIP_H = 16 + STRIP_BAND_H * 2 + 8 + 40; // title + two bands + labels
 
 // ── Terrain section (Phase 3B) ──
-const T3 = 48; // terrain tile at 3×
+const T3 = GRID_SIZE * 2; // terrain tile at 2×
 const T_GAP = 12;
 const T_ROW_H = T3 + 30; // tile + label
-const SEAM_TILE = 24; // 4×4 seam-check tile size
+// Owned-building row: owner tag under each tile, building name under each
+// group of three — two label lines, so it needs more room than T_ROW_H.
+const OWNED_TILE_GAP = 6;
+const OWNED_ROW_H = T3 + 54;
+const SEAM_TILE = GRID_SIZE; // 4×4 seam-check tile size (1×)
 const SEAM_BLOCK = SEAM_TILE * 4;
 const TERRAIN_H =
   34 + // section title
   T_ROW_H + // all 8 terrains
-  26 + T_ROW_H + // owned-buildings sub-title + row
+  26 + OWNED_ROW_H + // owned-buildings sub-title + row
   30 + SEAM_BLOCK + 20; // seam-check title + block + labels
 
-const CANVAS_W = Math.max(GRID_W, 820);
+const CANVAS_W = Math.max(GRID_W, 880);
 const CANVAS_H = HEADER_H + TYPES.length * ROW_H + STRIP_H + PAD + TERRAIN_H + PAD * 2;
 
 export function runSheet(parent: HTMLElement): void {
@@ -93,10 +101,10 @@ export function runSheet(parent: HTMLElement): void {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = GOLD;
   ctx.font = '600 20px ui-monospace, monospace';
-  ctx.fillText('Unit sprites — Phase 3A contact sheet', PAD, PAD + 16);
+  ctx.fillText('Unit sprites — contact sheet', PAD, PAD + 16);
   ctx.fillStyle = INK_DIM;
   ctx.font = '12px ui-monospace, monospace';
-  ctx.fillText('16×16 hand-authored grids, baked per team ramp · 3× and 6×', PAD, PAD + 36);
+  ctx.fillText(`${GRID_SIZE}×${GRID_SIZE} grids, baked per team ramp with outline + rim · 2× and 1×`, PAD, PAD + 36);
 
   const colY = HEADER_H - 8;
   ctx.font = '12px ui-monospace, monospace';
@@ -125,9 +133,9 @@ export function runSheet(parent: HTMLElement): void {
       const gx = PAD + LABEL_W + ci * (GROUP_W + GROUP_GAP);
       const big = sprites.get(type, combo.owner, combo.variant);
       const small = big; // same source, drawn at two scales
-      const cy = rowY + (ROW_H - S6) / 2;
-      ctx.drawImage(big, gx, cy, S6, S6);
-      ctx.drawImage(small, gx + S6 + 8, cy + (S6 - S3) / 2, S3, S3);
+      const cy = rowY + (ROW_H - S_BIG) / 2;
+      ctx.drawImage(big, gx, cy, S_BIG, S_BIG);
+      ctx.drawImage(small, gx + S_BIG + 8, cy + (S_BIG - S_SMALL) / 2, S_SMALL, S_SMALL);
     });
   });
 
@@ -136,26 +144,24 @@ export function runSheet(parent: HTMLElement): void {
   ctx.fillStyle = GOLD;
   ctx.font = '12px ui-monospace, monospace';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('Silhouette check — 24px on terrain (p0 then p1, per type)', PAD, stripY + 4);
+  ctx.fillText('Silhouette check — 1× on terrain (p0 row, then p1 row)', PAD, stripY + 4);
 
-  const s24 = 24;
-  const cellW = s24 + 4;
   const bands: Array<{ bg: string; name: string }> = [
     { bg: GRASS, name: 'grass' },
     { bg: SEA, name: 'sea' },
   ];
   bands.forEach((band, bi) => {
-    const by = stripY + 16 + bi * (s24 + 8);
-    const bandW = TYPES.length * 2 * cellW + 8;
+    const by = stripY + 16 + bi * (STRIP_BAND_H + 8);
+    const bandW = TYPES.length * STRIP_CELL + 8;
     ctx.fillStyle = band.bg;
-    ctx.fillRect(PAD, by, Math.min(bandW, CANVAS_W - PAD * 2), s24 + 4);
-    let x = PAD + 4;
-    for (const type of TYPES) {
-      for (const owner of [0, 1] as PlayerId[]) {
-        ctx.drawImage(sprites.get(type, owner, 'clean'), x, by + 2, s24, s24);
-        x += cellW;
+    ctx.fillRect(PAD, by, Math.min(bandW, CANVAS_W - PAD * 2), STRIP_BAND_H);
+    ([0, 1] as PlayerId[]).forEach((owner, oi) => {
+      let x = PAD + 4;
+      for (const type of TYPES) {
+        ctx.drawImage(sprites.get(type, owner, 'clean'), x, by + 4 + oi * STRIP_CELL, GRID_SIZE, GRID_SIZE);
+        x += STRIP_CELL;
       }
-    }
+    });
   });
 
   // Thin rules under the header + around the strip for structure.
@@ -173,7 +179,7 @@ export function runSheet(parent: HTMLElement): void {
   (window as unknown as { __sheetReady?: boolean }).__sheetReady = true;
 }
 
-/** Baked terrain tiles: all 8 at 3×, the 3 capturables × {neutral,p0,p1}, and a
+/** Baked terrain tiles: all 8 at 2×, the 3 capturables × {neutral,p0,p1}, and a
  *  4×4 tiling seam check for plain + sea. */
 function drawTerrainSection(ctx: CanvasRenderingContext2D, top: number): void {
   const terrain = createTerrainCache();
@@ -191,7 +197,7 @@ function drawTerrainSection(ctx: CanvasRenderingContext2D, top: number): void {
   ctx.font = '600 16px ui-monospace, monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('Terrain — hand-authored 16×16 tiles, baked full-bleed', PAD, y);
+  ctx.fillText(`Terrain — ${GRID_SIZE}×${GRID_SIZE} tiles, baked full-bleed`, PAD, y);
   y += 20;
 
   // Row 1: all 8 terrains at 3×.
@@ -219,19 +225,26 @@ function drawTerrainSection(ctx: CanvasRenderingContext2D, top: number): void {
     { owner: 0, tag: 'p0', ink: '#e07a6a' },
     { owner: 1, tag: 'p1', ink: '#7aa6e0' },
   ];
+  // A full "factory neutral" label is wider than one 54px cell, so the
+  // owner tag goes under each tile and the building name once per group.
+  const groupW = owners.length * T3 + (owners.length - 1) * OWNED_TILE_GAP;
+  ctx.textAlign = 'center';
   for (const t of OWNED_TERRAIN_TYPES) {
+    const groupX = x;
     for (const o of owners) {
       const img = terrain.get(t, o.owner);
       if (img) ctx.drawImage(img, x, y, T3, T3);
       ctx.fillStyle = o.ink;
       ctx.font = '10px ui-monospace, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${t} ${o.tag}`, x + T3 / 2, y + T3 + 13);
-      x += T3 + 6;
+      ctx.fillText(o.tag, x + T3 / 2, y + T3 + 13);
+      x += T3 + OWNED_TILE_GAP;
     }
-    x += T_GAP; // gap between types
+    ctx.fillStyle = INK;
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(t, groupX + groupW / 2, y + T3 + 28);
+    x += T_GAP * 2 - OWNED_TILE_GAP; // gap between types
   }
-  y += T_ROW_H;
+  y += OWNED_ROW_H;
 
   // Row 3: 4×4 seam check for plain + sea — no visible grid should appear.
   ctx.fillStyle = GOLD;

@@ -53,10 +53,10 @@ const MARGIN = 12;
 const MIN_TILE_SIZE = 16;
 const MAX_TILE_SIZE = 64;
 
-/** Sprites draw at this fraction of tile size — chunky BW-style art is
- *  rendered noticeably larger than its tile so silhouettes pop above the grid
- *  the way Battalion Wars / Days of Ruin units do. */
-const SPRITE_DRAW_SCALE = 1.5;
+/** Sprites draw at this fraction of tile size. The 40×40 art already fills its
+ *  cell (body + outline + rim), so it only overhangs slightly — enough for
+ *  silhouettes to pop above the grid without crowding neighbouring tiles. */
+const SPRITE_DRAW_SCALE = 1.15;
 
 /** Floor for the measured chrome insets: a mis-measured (near-zero) chrome
  *  height can't let the grid collide with the DOM bars. */

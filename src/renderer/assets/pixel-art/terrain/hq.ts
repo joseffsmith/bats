@@ -1,27 +1,48 @@
-// HQ — the grandest capturable: a wide command bunker under a large team banner
-// flown from a mast, plus a team roof band on the bunker itself. The banner
-// (C light / B base / A shadow, gold `W` finial) is the tallest distinctive
-// element, so ownership and "this is the HQ" both read at a glance. The neutral
-// bake resolves the A/B/C/D cells through the steel NEUTRAL_RAMP. Distinguished
-// from city (towers) and factory (chimney) by the flag.
+// Hq — Columned headquarters: team-coloured pediment and flag (team cells 1–6), gold crest.
+//
+// 40×40, full-bleed, uniform 1px border so identical tiles seam invisibly.
 
 import type { PixelGrid } from '../types';
 
 export const hq: PixelGrid = [
-  'gggggggggggggggg',
-  'gPPPWPPPPPPPPPqg',
-  'gPppKCCCCCppppqg',
-  'gPppKBBBBBKpppqg',
-  'gPppKAAAAAppppqg',
-  'gPppKpppppppppqg',
-  'gPppKpppppppppqg',
-  'gPpxxxxxxxxxxpqg',
-  'gPpKBBBBBBBBKpqg',
-  'gPpyyyyyyyyyypqg',
-  'gPpyyyyyyyyyypqg',
-  'gPpyyzzxxzzyypqg',
-  'gPpyyyyxxyyyypqg',
-  'gPpqqqqxxqqqqpqg',
-  'gqqqqqqqqqqqqqqg',
-  'gggggggggggggggg',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhgahhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhham55Rhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhham54444piihhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhham4444pjjjhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhhamophhhggghhhhhhhhhhh',
+  'hhhhhiiihhhhhhhhhhhathhhhhhhhhhhhhhhhhhh',
+  'hhhhijjjihhhhhhhhhhathhhhhhhhhhhhhhhhhhh',
+  'hhhhhgggihhhhhhhhhhathhhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhhgXKghhhhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhhhaKo4Kthhhhhhhhhjjhhhhhh',
+  'hhhhhhhhhhhhhhhgXm56543Xahhhhhhhjjhhhhhh',
+  'hhhhhhhhhhhhhgXm566555333Xghhhhhhhhhhhhh',
+  'hhhhhhhhhhhhmm5666moom43333mhhhhhhhhhhhh',
+  'hhhhhhhhhham566665oWWo4322233ahhhhhhhhhh',
+  'hhhhhhhhgm56666555oWWo452222233ghhhhhhhh',
+  'hhhhtXXX4665555555moom55422222232XXthhhh',
+  'hhhhoo45555555555554455553222222223ohhhh',
+  'hhhgKmmmmm2222222222222222222222222Kahhh',
+  'hhhhXYYYYYYYYYYYYYYYYYYYYYYYYYyyyyyXhhhh',
+  'hhhhXYYYYYYYYYYYYYYYYYYYYYYYYYyyyyyXhhhh',
+  'hhhhXYYYYYYYYYYYYYYYYYYYYYYYYYyyyyyXhhhh',
+  'hhhhXYYUUUYUUUYYYYYYYYYYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYYYYYYYYYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYYYYYYYYYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYYYYYYYYYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYYymXmyYYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYyXXXXXpYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYmXXXXXmYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYXXXXXXXYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYXXXXXXXYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYXXXXXXXYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYXXXXXXXYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYmXXXXXmYYYUUYYUUyyyXhhhh',
+  'hhhhXYYUUUYUUUYYyXXXXXyYYYUUYYUUyyyXhhhh',
+  'hhhhXYYYYYYYYYYYYymXmyYYYYYYYYyyyyyXhhhh',
+  'hhhhtXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXtaghh',
+  'hhhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaah',
+  'hhhhgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaghh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
 ];

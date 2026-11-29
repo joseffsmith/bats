@@ -7,7 +7,7 @@
 // apart at a glance. The bake pipeline trusts grids that pass these.
 
 import { GRID_SIZE, type PixelGrid } from './types';
-import { TEAM_CHARS, TRANSPARENT, isKnownChar } from './palette';
+import { TEAM_CHARS, TRANSPARENT, isBodyChar, isKnownChar } from './palette';
 
 /** A boolean opacity mask: `mask[y][x]` true where the cell is not '.'. */
 export type Silhouette = boolean[][];
@@ -43,7 +43,7 @@ export function validateGridWith(
 }
 
 /**
- * Structural check for the unit sprites: 16×16 of `FIXED_PALETTE ∪ {A–D, '.'}`.
+ * Structural check for the unit sprites: GRID_SIZE² of `FIXED_PALETTE ∪ {1–6, '.'}`.
  */
 export function validateGrid(name: string, grid: PixelGrid): string[] {
   return validateGridWith(name, grid, isKnownChar);
@@ -58,20 +58,30 @@ export function opaquePixelCount(grid: PixelGrid): number {
   return n;
 }
 
+/** Count of body cells (opaque and not under-layer shadow / wake). */
+export function bodyPixelCount(grid: PixelGrid): number {
+  let n = 0;
+  for (const row of grid) {
+    for (const ch of row) if (isBodyChar(ch)) n += 1;
+  }
+  return n;
+}
+
 /**
- * Fraction of opaque pixels drawn from the team ramp (A/B/C/D). This is the
- * "reads as team-coloured" bar: Advance-Wars units are mostly their army's
- * colour, so we require a healthy share (see tests for the threshold).
+ * Fraction of body pixels drawn from the team ramp (1–6). This is the
+ * "reads as team-coloured" bar: units are mostly their army's colour, so we
+ * require a healthy share (see tests for the threshold). The ground shadow /
+ * wake is not body, so it never dilutes the ratio.
  */
 export function teamPixelRatio(grid: PixelGrid): number {
-  const opaque = opaquePixelCount(grid);
-  if (opaque === 0) return 0;
+  const body = bodyPixelCount(grid);
+  if (body === 0) return 0;
   let team = 0;
   const teamSet = new Set<string>(TEAM_CHARS);
   for (const row of grid) {
     for (const ch of row) if (teamSet.has(ch)) team += 1;
   }
-  return team / opaque;
+  return team / body;
 }
 
 /** The set of distinct non-transparent chars (guards against flat blobs). */
@@ -83,11 +93,11 @@ export function distinctChars(grid: PixelGrid): Set<string> {
   return s;
 }
 
-/** Boolean opacity mask for silhouette comparison. */
+/** Boolean body mask for silhouette comparison (shadow / wake excluded). */
 export function silhouette(grid: PixelGrid): Silhouette {
   return grid.map((row) => {
     const cells: boolean[] = [];
-    for (let x = 0; x < GRID_SIZE; x++) cells.push((row[x] ?? TRANSPARENT) !== TRANSPARENT);
+    for (let x = 0; x < GRID_SIZE; x++) cells.push(isBodyChar(row[x] ?? TRANSPARENT));
     return cells;
   });
 }
