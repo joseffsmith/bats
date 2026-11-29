@@ -415,7 +415,7 @@ describe('chooseAction / chooseBuild (DOM menu entry callbacks)', () => {
   });
 });
 
-describe('two-tap attack confirm on coarse (touch) pointers', () => {
+describe('two-step attack confirm (touch and mouse)', () => {
   // Attacker at (2,0) with an enemy on each side — (1,0) and (3,0) — so both are
   // in melee range and the target picker has two options to switch between.
   function twoEnemyState(): GameState {
@@ -493,13 +493,44 @@ describe('two-tap attack confirm on coarse (touch) pointers', () => {
     expect(h.emitter.getState().units[left.id]!.hp).toBeLessThan(100);
   });
 
-  it('fine pointer (mouse) commits on the FIRST click — unchanged behaviour', () => {
+  it('fine pointer (mouse) also confirms: first click pins the forecast, second fires', () => {
     const h = intoAttackTargeting(false);
     const right = Object.values(h.emitter.getState().units).find(
       (u) => u.owner === 1 && u.pos.x === 3,
     )!;
-    clickTileCentre(h.input, h.renderer, { x: 3, y: 0 }); // one click commits
+    clickTileCentre(h.input, h.renderer, { x: 3, y: 0 }); // pin — no damage yet
+    const mid = h.input.getState();
+    expect(mid.kind).toBe('attack-targeting');
+    if (mid.kind === 'attack-targeting') expect(mid.pinned?.id).toBe(right.id);
+    expect(h.input.getOverlay().damagePreview).toMatchObject({ tile: right.pos, confirm: true });
+    expect(h.emitter.getState().units[right.id]!.hp).toBe(100);
+
+    clickTileCentre(h.input, h.renderer, { x: 3, y: 0 }); // second click fires
     expect(h.input.getState().kind).toBe('idle');
     expect(h.emitter.getState().units[right.id]!.hp).toBeLessThan(100);
+  });
+
+  it('a pinned forecast stays put while the mouse hovers another enemy', () => {
+    const h = intoAttackTargeting(false);
+    const right = Object.values(h.emitter.getState().units).find(
+      (u) => u.owner === 1 && u.pos.x === 3,
+    )!;
+    clickTileCentre(h.input, h.renderer, { x: 3, y: 0 }); // pin right
+    const left = h.renderer.tileToPixel({ x: 1, y: 0 });
+    h.input.hover(left.x + 1, left.y + 1); // wander over the left enemy
+    expect(h.input.getOverlay().damagePreview?.tile).toEqual(right.pos);
+  });
+
+  it('Enter fires a pinned attack instead of ending the turn', () => {
+    const h = intoAttackTargeting(false);
+    const right = Object.values(h.emitter.getState().units).find(
+      (u) => u.owner === 1 && u.pos.x === 3,
+    )!;
+    const turnBefore = h.emitter.getState().turn;
+    clickTileCentre(h.input, h.renderer, { x: 3, y: 0 }); // pin
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(h.input.getState().kind).toBe('idle');
+    expect(h.emitter.getState().units[right.id]!.hp).toBeLessThan(100);
+    expect(h.emitter.getState().turn).toBe(turnBefore);
   });
 });

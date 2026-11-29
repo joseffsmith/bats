@@ -52,6 +52,13 @@ function dayOf(turn: number): number {
 }
 
 export type Chrome = {
+  /** Row inside the measured footer that holds transient prompts (the Cancel
+   *  chip, and the campaign hint when a presenter docks it here). Anything in
+   *  it is part of the board's bottom inset, so it never sits over tiles. */
+  hintSlot: HTMLElement;
+  /** Row inside the measured header for a docked campaign objective, so it
+   *  sits above the board instead of over its top row. Empty = zero height. */
+  objectiveSlot: HTMLElement;
   destroy(): void;
 };
 
@@ -99,11 +106,27 @@ export function createChrome(deps: ChromeDeps): Chrome {
   top.appendChild(p1Panel.root);
   top.appendChild(turn.root);
   top.appendChild(p2Panel.root);
+  // Objective slot: a full-width row under the panels. Part of the measured
+  // header, so a docked objective pushes the board down rather than covering it.
+  const objectiveSlot = document.createElement('div');
+  objectiveSlot.className = 'chrome-objective';
+  top.appendChild(objectiveSlot);
   root.appendChild(top);
 
   // ── Bottom chrome ─────────────────────────────────────────────────────────
   const bottom = document.createElement('footer');
   bottom.className = 'chrome-bottom';
+
+  // Prompt band: a row above the tools (left column, beside the End Turn stack)
+  // for the campaign hint and the Cancel chip. It is part of the measured
+  // footer, so the board is fitted above it and transient prompts never cover
+  // tiles (they used to float over the bottom rows). Sharing the left column
+  // with the tools keeps the footer about as tall as the End Turn stack.
+  const band = document.createElement('div');
+  band.className = 'chrome-band';
+  const leftCol = document.createElement('div');
+  leftCol.className = 'chrome-left';
+  leftCol.appendChild(band);
 
   const toolshelf = createToolshelf({
     emitter: deps.emitter,
@@ -118,7 +141,8 @@ export function createChrome(deps: ChromeDeps): Chrome {
     capped,
   });
 
-  bottom.appendChild(toolshelf.root);
+  leftCol.appendChild(toolshelf.root);
+  bottom.appendChild(leftCol);
   bottom.appendChild(actions.root);
   root.appendChild(bottom);
 
@@ -135,7 +159,7 @@ export function createChrome(deps: ChromeDeps): Chrome {
   // gains a click-equivalent for Esc); hidden in idle. Driven off the input
   // controller's `inputStateChanged` node signal, not the game state.
   const cancelChip = createCancelChip(() => deps.onCancel?.());
-  root.appendChild(cancelChip.root);
+  band.appendChild(cancelChip.root);
 
   deps.parent.appendChild(root);
 
@@ -181,6 +205,8 @@ export function createChrome(deps: ChromeDeps): Chrome {
   reportInsets();
 
   return {
+    hintSlot: band,
+    objectiveSlot,
     destroy(): void {
       unsub();
       observer?.disconnect();
@@ -970,7 +996,10 @@ function ensureStyle(): void {
   position: absolute;
   bottom: 0; left: 0; right: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* The tools column may shrink (it wraps); the End Turn column never does, so
+     End Turn stays on screen at every width. With 1fr 1fr the unwrapped tool
+     row's min-content pushed End Turn past the right edge below ~1300px. */
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   padding: 0 22px 18px;
   gap: 16px;
@@ -1148,11 +1177,47 @@ function ensureStyle(): void {
   background: var(--gold);
 }
 
+/* ── Objective slot (campaign), under the top panels ── */
+.chrome-objective {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.chrome-objective:empty { display: none; }
+
+/* ── Footer left column: prompt band (hint + Cancel chip) over the tools ── */
+.chrome-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+/* Fixed height (room for a two-line hint) and no wrapping, so the band — and
+   with it the measured footer and the fitted board — never changes size when
+   the Cancel chip shows or a hint appears: the board must not jump on select. */
+.chrome-band {
+  min-height: 56px;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.chrome-band .cancel-chip { flex: none; }
+/* Keep the chip's slot reserved while hidden (idle) so showing it doesn't
+   reflow the hint beside it. */
+.chrome-band .cancel-chip[hidden] { display: inline-flex; visibility: hidden; }
+
 /* ── Toolshelf ── */
 .toolshelf {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  min-width: 0;
   pointer-events: auto;
 }
 /* The mobile disclosure toggle is desktop-invisible; the media query reveals it
@@ -1495,13 +1560,9 @@ function ensureStyle(): void {
 }
 
 /* ── Cancel chip ──────────────────────────────────────────────────────────────
-   Floating escape hatch, bottom-centre, clearing the bottom chrome bar. Shows
-   for any non-idle input node (toggled via [hidden]); ≥44px tap target. */
+   Escape hatch in the prompt band (above the tools). Shows for any
+   non-idle input node (toggled via [hidden]); ≥44px tap target. */
 .cancel-chip {
-  position: fixed;
-  left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -1530,8 +1591,7 @@ function ensureStyle(): void {
   letter-spacing: 0.04em;
   color: var(--ink-dim);
 }
-/* On touch the Esc hint is meaningless — drop it, and lift the chip clear of
-   the taller touch action bar / bottom sheet. */
+/* On touch the Esc hint is meaningless — drop it. */
 @media (pointer: coarse) {
   .cancel-chip .kbd-esc { display: none; }
 }
@@ -1596,7 +1656,7 @@ function ensureStyle(): void {
   /* Bottom chrome: toolshelf (left, shrinkable) + end-turn cluster (right,
      never shrinks), honouring the bottom safe area. */
   .chrome-bottom {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   }

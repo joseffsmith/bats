@@ -49,9 +49,10 @@ const PAGE_BG = '#14110d';
 /** Outer gutter (CSS px) kept clear on every side of the grid when fitting. */
 const MARGIN = 12;
 
-/** Fitted tile size is clamped to this closed range [16, 64]. */
+/** Fitted tile size is clamped to this closed range [16, 80]. 80 = 2× the
+ *  40px sprite art, so the largest desktop board still scales it cleanly. */
 const MIN_TILE_SIZE = 16;
-const MAX_TILE_SIZE = 64;
+const MAX_TILE_SIZE = 80;
 
 /** Sprites draw at this fraction of tile size. The 40×40 art already fills its
  *  cell (body + outline + rim), so it only overhangs slightly — enough for
@@ -247,7 +248,8 @@ export type Overlay = {
   /** Hover tile, used for the damage tooltip. */
   hover?: Coord | null;
   /** Floating damage preview. */
-  damagePreview?: { tile: Coord; dealt: number; received: number } | null;
+  /** `confirm`: the target is pinned — the next click (or Enter) fires. */
+  damagePreview?: { tile: Coord; dealt: number; received: number; confirm?: boolean } | null;
   /** Action menu anchor tile + entries. */
   actionMenu?: { tile: Coord; entries: ActionMenuEntry[] } | null;
   /** Build menu (factory click): list of buildable units + affordability. */
@@ -1333,12 +1335,12 @@ function drawCaptureFlash(
 function drawDamagePreview(
   ctx: CanvasRenderingContext2D,
   vp: Viewport,
-  preview: { tile: Coord; dealt: number; received: number },
+  preview: { tile: Coord; dealt: number; received: number; confirm?: boolean },
 ): void {
   const ts = vp.tileSize;
   const p = tileTopLeft(vp, preview.tile);
-  const w = 130;
-  const h = 44;
+  const w = preview.confirm ? 176 : 130;
+  const h = preview.confirm ? 64 : 44;
   // Centre horizontally over the target tile, clamped into the viewport, then
   // prefer drawing ABOVE the tile. On a touch device the tile is under the
   // player's thumb, so a below/right tooltip would sit under the finger; above
@@ -1360,6 +1362,11 @@ function drawDamagePreview(
   ctx.fillText(`Dealt:     ${preview.dealt} HP`, bx + 8, by + 6);
   ctx.fillStyle = preview.received > 0 ? '#ff8888' : '#bbb';
   ctx.fillText(`Counter: ${preview.received} HP`, bx + 8, by + 24);
+  if (preview.confirm) {
+    // Pinned: say how to fire, since the first click no longer does.
+    ctx.fillStyle = '#ffd84a';
+    ctx.fillText('Click again or ↵ to fire', bx + 8, by + 44);
+  }
 }
 
 /**
@@ -1427,10 +1434,12 @@ function drawWinnerBanner(
  *   availH = height - insetTop - insetBottom - 2*MARGIN
  *   fit    = floor(min(availW/cols, availH/rows))
  *
- * At >=32px we snap DOWN to the nearest multiple of 16 (32/48/64) so the 48px
- * source PNGs scale by clean ratios; below 32 every integer size is allowed so
- * dense maps on phones surrender as little board as possible. Final clamp to
- * [16, 64].
+ * At >=40px we snap DOWN to the nearest multiple of 20 (40/60/80) so the 40px
+ * sprite art scales by clean ratios — 1×, 1.5× (a whole 3 device px per art
+ * pixel on a 2× screen) and 2×; below 40 every integer size is allowed so dense
+ * maps on phones surrender as little board as possible. Final clamp to [16, 80].
+ * (The old 16-step snap was tuned to 16/48px art and could drop a 47px fit to
+ * 32, wasting a third of the board.)
  */
 export function fitTileSize(
   cols: number,
@@ -1444,9 +1453,9 @@ export function fitTileSize(
   const availW = width - 2 * MARGIN;
   const availH = height - insetTop - insetBottom - 2 * MARGIN;
   let fit = Math.floor(Math.min(availW / cols, availH / rows));
-  // Snap down to a multiple of 16 at desktop-ish sizes so sprites scale cleanly;
-  // leave sub-32 sizes unsnapped so tight phone fits aren't rounded away.
-  if (fit >= 32) fit = Math.floor(fit / 16) * 16;
+  // Snap down to a multiple of 20 at desktop-ish sizes so the 40px art scales
+  // cleanly; leave sub-40 sizes unsnapped so tight phone fits aren't rounded away.
+  if (fit >= 40) fit = Math.floor(fit / 20) * 20;
   return Math.max(MIN_TILE_SIZE, Math.min(MAX_TILE_SIZE, fit));
 }
 

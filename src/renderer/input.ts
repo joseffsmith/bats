@@ -22,7 +22,8 @@
 //
 //   attack-targeting
 //     ── hover enemy in range ──▶ damage preview tooltip
-//     ── click enemy in range ──▶ commit ATTACK, then idle
+//     ── click enemy in range ──▶ pin its forecast (no damage yet)
+//     ── click the pinned enemy again, or Enter ──▶ commit ATTACK, then idle
 //
 //   build-menu-open
 //     ── click affordable entry ──▶ commit BUILD, then idle
@@ -119,6 +120,9 @@ export type InputState =
       unit: Unit;
       targets: Unit[];
       hover: Unit | null;
+      /** Target whose forecast is pinned by a first click/tap. A second click
+       *  on it (or Enter) commits; clicking another target moves the pin. */
+      pinned?: Unit | null;
     }
   | {
       // Transport's UNLOAD-target picker: like attack-targeting but the
@@ -422,12 +426,16 @@ export function createInputController(
       case 'attack-targeting': {
         ov.selected = inputState.unit.pos;
         ov.attackRange = inputState.targets.map((t) => t.pos);
-        if (inputState.hover) {
-          const dmg = previewAttack(state, inputState.unit.id, inputState.hover.id);
+        // A pinned target keeps its forecast up while the cursor wanders; with
+        // nothing pinned the forecast follows the hover.
+        const shown = inputState.pinned ?? inputState.hover;
+        if (shown) {
+          const dmg = previewAttack(state, inputState.unit.id, shown.id);
           ov.damagePreview = {
-            tile: inputState.hover.pos,
+            tile: shown.pos,
             dealt: dmg.dealt,
             received: dmg.counterReceived,
+            confirm: inputState.pinned?.id === shown.id,
           };
         }
         break;
@@ -608,7 +616,7 @@ export function createInputController(
     if (label === 'Attack') {
       const targets = attackableTargets(emitter.getState(), unit);
       setState(
-        { kind: 'attack-targeting', unit, targets, hover: null },
+        { kind: 'attack-targeting', unit, targets, hover: null, pinned: null },
         'action-menu',
       );
     } else if (label === 'Capture') {
@@ -777,19 +785,17 @@ export function createInputController(
           cancel();
           return;
         }
-        // Two-tap confirm on touch: the first tap on an enemy (or a tap that
-        // switches to a different enemy) sets it as the hover target, which
-        // renders the existing damage-preview overlay; a second tap on the SAME
-        // enemy commits. Mouse (fine pointer) commits on the first click — the
-        // hover tooltip was already visible under the cursor. This is the
-        // touch-friendly guard against a mis-tap immediately dealing damage.
-        if (coarsePointer && inputState.hover?.id !== enemy.id) {
-          inputState = { ...inputState, hover: enemy };
+        // Two-step confirm on every pointer: the first click/tap on an enemy
+        // (or one that switches to a different enemy) pins it and its damage
+        // forecast; a second click on the SAME enemy — or Enter — commits. An
+        // attack can't be undone, so it never fires on a single click (it used
+        // to on a mouse, with only a hover tooltip as the forecast).
+        if (inputState.pinned?.id !== enemy.id) {
+          inputState = { ...inputState, hover: enemy, pinned: enemy };
           emitter.emit({ type: 'stateChanged', state: emitter.getState(), action: null });
           return;
         }
-        commit({ type: 'ATTACK', attackerId: inputState.unit.id, targetId: enemy.id });
-        setState({ kind: 'idle' }, 'attack-targeting');
+        commitAttack(inputState.unit, enemy);
         return;
       }
       case 'unload-targeting': {
@@ -1069,6 +1075,12 @@ export function createInputController(
     setState({ kind: 'idle' }, inputState.kind);
   }
 
+  /** Commit a desktop attack-targeting pick (unit has already moved). */
+  function commitAttack(unit: Unit, target: Unit): void {
+    commit({ type: 'ATTACK', attackerId: unit.id, targetId: target.id });
+    setState({ kind: 'idle' }, 'attack-targeting');
+  }
+
   /** Commit a staged attack: MOVE (if any) then ATTACK, in one handler. */
   function commitStagedAttack(unit: Unit, target: Unit, path: Coord[]): void {
     const moved = moveLeg(unit, path);
@@ -1173,7 +1185,10 @@ export function createInputController(
   canvas.addEventListener('mousemove', (e) => handleHover(e.offsetX, e.offsetY));
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') cancel();
-    else if (
+    else if (e.key === 'Enter' && inputState.kind === 'attack-targeting' && inputState.pinned) {
+      // Enter fires a pinned attack rather than ending the turn.
+      if (!animQueue.busy()) commitAttack(inputState.unit, inputState.pinned);
+    } else if (
       e.key === 'Enter' &&
       emitter.getState().winner === null &&
       !matchConcluded() &&

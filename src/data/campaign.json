@@ -35,7 +35,7 @@
           "id": "h3_attack",
           "show": { "on": "action", "type": "MOVE" },
           "clear": { "on": "action", "type": "ATTACK" },
-          "text": "Now tap the enemy to stage an attack. The tray shows the damage forecast before you commit."
+          "text": "Now tap the enemy to see the damage forecast, then tap it again to fire."
         },
         {
           "id": "h4_end_turn",

@@ -128,9 +128,9 @@ describe('renderer smoke', () => {
     // tiles are re-fit to the map on the first draw (see fitTileSize).
     expect(vp.tileSize).toBe(48);
     // One draw fits duel (12x8) to 1024x768: height-bound at (768-220-24)/8 ≈ 65
-    // → snapped/capped to the 64px ceiling.
+    // → snapped down to 60 (1.5× the 40px art).
     renderer.draw(emitter.getState(), input.getOverlay(), animQueue);
-    expect(renderer.getViewport().tileSize).toBe(64);
+    expect(renderer.getViewport().tileSize).toBe(60);
     // jsdom may report DPR=1.
     expect(canvas.width).toBe(Math.floor(1024 * vp.dpr));
     expect(canvas.height).toBe(Math.floor(768 * vp.dpr));
@@ -138,13 +138,13 @@ describe('renderer smoke', () => {
 
   it('fit-to-viewport shrinks tiles on a small viewport', () => {
     // Post-fit-scaling there is no width breakpoint: tiles shrink continuously
-    // to fit. Duel (12x8) at 500x800 is width-bound at (500-24)/12 ≈ 39 → snapped
-    // down to 32. (Verifies the old TILE_SIZE_MOBILE=32 case still lands there.)
+    // to fit. Duel (12x8) at 500x800 is width-bound at (500-24)/12 ≈ 39 — below
+    // the 40px snap threshold, so it stays 39 rather than dropping to 32.
     Object.defineProperty(window, 'innerWidth', { value: 500, configurable: true });
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
     const { renderer, emitter, input, animQueue } = mount();
     renderer.draw(emitter.getState(), input.getOverlay(), animQueue);
-    expect(renderer.getViewport().tileSize).toBe(32);
+    expect(renderer.getViewport().tileSize).toBe(39);
   });
 
   it('clicking own infantry transitions input from idle to unit-selected', () => {

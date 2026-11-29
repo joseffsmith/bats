@@ -125,6 +125,54 @@ describe('DOM menus', () => {
     menus.destroy();
   });
 
+  it('places the action menu so it does not cover an enemy the unit can attack', () => {
+    // Attacker at (1,1) with an attackable enemy directly to its right at (2,1):
+    // the default right-of-tile spot would sit on that enemy, so the menu must
+    // move to another side. (jsdom has no layout — give the menu a real size.)
+    const sizeW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const sizeH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 120 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 80 });
+    try {
+      const fight = createEmitter(
+        makeState({
+          width: 6,
+          height: 6,
+          hqs: [
+            { owner: 0, pos: { x: 0, y: 5 } },
+            { owner: 1, pos: { x: 5, y: 0 } },
+          ],
+          units: [
+            { type: 'infantry', owner: 0, pos: { x: 1, y: 3 } },
+            { type: 'infantry', owner: 1, pos: { x: 2, y: 3 } },
+          ],
+        }),
+      );
+      const { input, setOverlay } = makeInputStub();
+      setOverlay({
+        actionMenu: {
+          tile: { x: 1, y: 3 },
+          entries: [
+            { label: 'Attack', enabled: true },
+            { label: 'Wait', enabled: true },
+          ],
+        },
+      });
+      const renderer = makeRendererStub();
+      const menus = createMenus({ parent: root, emitter: fight, input, renderer, sprites: makeSpritesStub() });
+      const el = root.querySelector<HTMLElement>('.menu-action')!;
+      const left = parseInt(el.style.left, 10);
+      const top = parseInt(el.style.top, 10);
+      const enemy = renderer.tileToPixel({ x: 2, y: 3 });
+      const overlaps = left < enemy.x + 48 && left + 120 > enemy.x && top < enemy.y + 48 && top + 80 > enemy.y;
+      expect(overlaps).toBe(false);
+      menus.destroy();
+    } finally {
+      if (sizeW) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', sizeW);
+      if (sizeH) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', sizeH);
+    }
+  });
+
   it('renders all 14 build entries in one list; last is unaffordable/disabled', () => {
     const { input, setOverlay, builds } = makeInputStub();
     setOverlay({

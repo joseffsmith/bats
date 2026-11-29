@@ -63,7 +63,8 @@ describe('combat', () => {
       await clickTile(page, { x: 2, y: 2 });
       await clickTile(page, { x: 2, y: 2 });
       await clickMenuEntry(page, 'Attack');
-      await clickTile(page, { x: 3, y: 2 }); // pick the target
+      await clickTile(page, { x: 3, y: 2 }); // pick the target — pins the forecast
+      await clickTile(page, { x: 3, y: 2 }); // click again to fire
       await awaitIdle(page);
 
       const after = await state(page);

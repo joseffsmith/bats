@@ -22,7 +22,8 @@
 // the menu panel opts back in, so clicking the board *around* an open menu still
 // reaches the canvas and cancels — matching chrome.ts's pattern.
 
-import type { PlayerId, UnitType } from '../engine/core/types';
+import type { Coord, GameState, PlayerId, UnitType } from '../engine/core/types';
+import { attackableTargets } from '../engine/queries/selectors';
 import type { BuildMenuEntry, CanvasRenderer, Overlay } from './canvas';
 import type { Emitter } from './emitter';
 import type { InputController } from './input';
@@ -107,7 +108,19 @@ function renderActionMenu(
   }
 
   root.appendChild(el);
-  if (!coarse) positionPopover(el, menu.tile, deps.renderer);
+  if (!coarse) positionPopover(el, menu.tile, deps.renderer, menuAvoidTiles(deps.emitter.getState(), menu.tile));
+}
+
+/** Tiles the action menu must not cover: the acting unit itself and every
+ *  enemy it could attack from here — the hint's next step is "tap the enemy",
+ *  so hiding that enemy under the menu blocks the flow. Uses attack targets (not
+ *  all enemies) so placement can't leak units hidden by fog. */
+function menuAvoidTiles(state: GameState, anchor: Coord): Coord[] {
+  const unit = Object.values(state.units).find(
+    (u) => u.pos.x === anchor.x && u.pos.y === anchor.y && u.loadedIn === undefined,
+  );
+  if (!unit) return [anchor];
+  return [anchor, ...attackableTargets(state, unit).map((t) => t.pos)];
 }
 
 // ─────────────────────────── Build menu ──────────────────────────────────────
@@ -139,7 +152,7 @@ function renderBuildMenu(
   el.appendChild(list);
 
   root.appendChild(el);
-  if (!coarse) positionPopover(el, menu.tile, deps.renderer);
+  if (!coarse) positionPopover(el, menu.tile, deps.renderer, [menu.tile]);
 }
 
 function makeBuildEntry(
@@ -191,34 +204,55 @@ function makeBuildEntry(
 // ─────────────────────────── Popover positioning ─────────────────────────────
 
 /**
- * Place a fine-pointer popover one tile to the RIGHT of its anchor tile,
- * flipping left if it would run off the right edge, and clamping into the board
- * band (between the measured chrome insets) + the viewport width. Reuses the
- * geometry intent of the old canvas `actionMenuLayout` / `buildMenuLayout`.
- * Measured from the element's own laid-out size, so it works for any entry count.
+ * Place a fine-pointer popover beside its anchor tile, clamped into the board
+ * band (between the measured chrome insets) and the viewport width. Tries the
+ * tile's right, left, below and above in that order and takes the first spot
+ * that covers none of the `avoid` tiles; if every spot covers something, the
+ * one covering the fewest. Measured from the element's own laid-out size, so it
+ * works for any entry count.
  */
 function positionPopover(
   el: HTMLElement,
   tile: { x: number; y: number },
   renderer: CanvasRenderer,
+  avoid: ReadonlyArray<Coord> = [],
 ): void {
   const vp = renderer.getViewport();
+  const ts = vp.tileSize;
   const p = renderer.tileToPixel(tile);
   const w = el.offsetWidth;
   const h = el.offsetHeight;
-
-  let left = p.x + vp.tileSize + 8;
-  if (left + w > vp.width - 8) left = p.x - w - 8; // flip to the tile's left
-  left = Math.max(8, Math.min(left, vp.width - 8 - w));
-
   const bandTop = vp.insetTop + 4;
   const bandBottom = vp.height - vp.insetBottom - 4;
-  let top = p.y;
-  if (top + h > bandBottom) top = bandBottom - h;
-  if (top < bandTop) top = bandTop;
 
-  el.style.left = `${Math.round(left)}px`;
-  el.style.top = `${Math.round(top)}px`;
+  const clamp = (left: number, top: number): { left: number; top: number } => ({
+    left: Math.max(8, Math.min(left, vp.width - 8 - w)),
+    top: Math.max(bandTop, Math.min(top, bandBottom - h)),
+  });
+  const candidates = [
+    clamp(p.x + ts + 8, p.y), // right
+    clamp(p.x - w - 8, p.y), // left
+    clamp(p.x, p.y + ts + 8), // below
+    clamp(p.x, p.y - h - 8), // above
+  ];
+  const covered = (c: { left: number; top: number }): number =>
+    avoid.filter((t) => {
+      const q = renderer.tileToPixel(t);
+      return c.left < q.x + ts && c.left + w > q.x && c.top < q.y + ts && c.top + h > q.y;
+    }).length;
+
+  let best = candidates[0]!;
+  let bestScore = covered(best);
+  for (const c of candidates.slice(1)) {
+    if (bestScore === 0) break;
+    const score = covered(c);
+    if (score < bestScore) {
+      best = c;
+      bestScore = score;
+    }
+  }
+  el.style.left = `${Math.round(best.left)}px`;
+  el.style.top = `${Math.round(best.top)}px`;
 }
 
 // ─────────────────────────── Styles ──────────────────────────────────────────

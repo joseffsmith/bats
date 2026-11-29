@@ -422,6 +422,9 @@ async function main(): Promise<void> {
   // Held so the campaign runtime below can drive the tray's objective / hint /
   // panel extension points on mobile. Null on desktop.
   let tray: Tray | null = null;
+  // Desktop chrome's prompt band; the campaign presenter docks its hint there.
+  let chromeHintSlot: HTMLElement | null = null;
+  let chromeObjectiveSlot: HTMLElement | null = null;
   if (mobileMode) {
     // Two independent measurements, one inset call. Seeded from the CSS
     // contract (44px strip) so the very first frame — before either observer
@@ -463,7 +466,7 @@ async function main(): Promise<void> {
   } else {
     // Mount DOM chrome (player HUDs, turn indicator, toolshelf, end-turn cluster,
     // AI controllers). The canvas underneath shows the board + animations.
-    createChrome({
+    const chrome = createChrome({
       parent: appRoot,
       emitter,
       aiDriver,
@@ -479,6 +482,8 @@ async function main(): Promise<void> {
       replayCapture,
       adjudicateStalemate,
     });
+    chromeHintSlot = chrome.hintSlot;
+    chromeObjectiveSlot = chrome.objectiveSlot;
     log('render', 'chrome mounted', { muted: audio.isMuted() });
 
     // Hot-seat fog handoff interstitial. Only meaningful with fog on, no fixed
@@ -511,7 +516,11 @@ async function main(): Promise<void> {
     const ui =
       tray !== null
         ? createMobilePresenter({ tray, parent: appRoot })
-        : createDesktopPresenter({ parent: appRoot });
+        : createDesktopPresenter({
+            parent: appRoot,
+            ...(chromeHintSlot !== null ? { hintSlot: chromeHintSlot } : {}),
+            ...(chromeObjectiveSlot !== null ? { objectiveSlot: chromeObjectiveSlot } : {}),
+          });
     createCampaignRuntime({
       mission,
       emitter,

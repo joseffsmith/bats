@@ -468,7 +468,16 @@ export function createMobilePresenter(deps: {
  * winner overlay (90) and the handoff scrim (95): when a mission ends, chrome
  * still mounts its own dialog underneath, but nothing of it shows through.
  */
-export function createDesktopPresenter(deps: { parent: HTMLElement }): CampaignPresenter {
+export function createDesktopPresenter(deps: {
+  parent: HTMLElement;
+  /** The chrome's prompt band (chrome.ts `hintSlot`). When given, the hint is
+   *  docked there — inside the measured footer, so the board is fitted above it
+   *  and the hint never covers tiles. Without it the hint floats (tests). */
+  hintSlot?: HTMLElement;
+  /** The chrome's objective slot (chrome.ts `objectiveSlot`): docks the
+   *  objective pill in the measured header so it never covers the top row. */
+  objectiveSlot?: HTMLElement;
+}): CampaignPresenter {
   ensureStyle();
 
   const overlay = el('div', 'camp-overlay');
@@ -485,7 +494,19 @@ export function createDesktopPresenter(deps: { parent: HTMLElement }): CampaignP
   hint.dataset.campaignHint = '';
   hint.hidden = true;
 
-  deps.parent.append(objective, hint, overlay);
+  if (deps.hintSlot) {
+    hint.classList.add('docked');
+    deps.hintSlot.prepend(hint);
+  } else {
+    deps.parent.append(hint);
+  }
+  if (deps.objectiveSlot) {
+    objective.classList.add('docked');
+    deps.objectiveSlot.append(objective);
+  } else {
+    deps.parent.append(objective);
+  }
+  deps.parent.append(overlay);
 
   function present(node: HTMLElement | null): void {
     dialog.replaceChildren();
@@ -853,8 +874,9 @@ function ensureStyle(): void {
 .camp-card[data-camp-mode="desktop"] .camp-stars-lg .camp-star { font-size: 38px; }
 
 /* ── Desktop floating pills ──────────────────────────────────────────────────
-   Objective under the top chrome; hint bottom-centre in the cancel chip's
-   idiom, lifted above the chip's own 96px so the two never overlap. */
+   The objective docks into the chrome's objective slot and the hint into its
+   prompt band (see .docked below), so neither covers the board; the floating
+   rules here are the no-chrome fallback. */
 .camp-objective-pill,
 .camp-hint-chip {
   position: fixed;
@@ -892,6 +914,24 @@ function ensureStyle(): void {
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 .camp-objective-pill[hidden], .camp-hint-chip[hidden] { display: none; }
+/* Docked in the chrome's objective slot / prompt band: in normal flow. */
+.camp-objective-pill.docked {
+  position: static;
+  transform: none;
+  top: auto;
+}
+.camp-hint-chip.docked {
+  position: static;
+  transform: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: left;
+  animation-name: camp-hint-in-docked;
+}
+@keyframes camp-hint-in-docked {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
 
 @media (max-width: 720px) {
   .camp-card[data-camp-mode="desktop"] {
